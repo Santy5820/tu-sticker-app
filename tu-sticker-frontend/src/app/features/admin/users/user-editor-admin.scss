@@ -1,0 +1,32 @@
+
+      :host { display: block; }
+      .page { max-width: 900px; margin: 0 auto; padding: 2rem; }
+      .back-link { display: inline-block; margin-bottom: 1rem; color: #9a3412; font-size: .9rem; font-weight: 700; text-decoration: none; }
+      .page-heading p { color: #64748b; }
+      h1, h2, p { margin-top: 0; }
+      .user-form, .management-panel { display: grid; gap: 1rem; margin-top: 1.5rem; padding: 1.25rem; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; }
+      .user-form h2, .management-panel h2 { margin-bottom: 0; font-size: 1.1rem; }
+      .management-panel > div:first-child p { margin: .4rem 0 0; color: #64748b; }
+      .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+      label { display: grid; align-content: start; gap: .45rem; color: #334155; font-size: .9rem; font-weight: 600; }
+      input:not([type="checkbox"]), select { width: 100%; box-sizing: border-box; min-height: 42px; padding: .65rem .8rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; font: inherit; }
+      .checkbox-field { display: flex; align-items: center; gap: .65rem; align-self: center; }
+      .checkbox-field input { width: 18px; height: 18px; accent-color: #c2410c; }
+      .form-actions, .deactivate-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+      .deactivate-row { padding-top: 1rem; border-top: 1px solid #e2e8f0; }
+      .deactivate-row p { margin: 0; color: #64748b; }
+      button, .primary-button, .secondary-button, .danger-button { display: inline-block; border: 0; border-radius: 8px; padding: .65rem .9rem; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+      button:disabled { cursor: wait; opacity: .65; }
+      .primary-button { background: #c2410c; color: #fff; }
+      .secondary-button { background: #e2e8f0; color: #0f172a; }
+      .danger-button { background: #fee2e2; color: #991b1b; }
+      .reset-form { display: flex; align-items: flex-end; gap: 1rem; padding: 1rem; border-radius: 10px; background: #f8fafc; }
+      .reset-form label { flex: 1; }
+      .reset-form .error { flex-basis: 100%; }
+      .error { color: #b91c1c; }
+      @media (max-width: 650px) {
+        .page { padding: 1.25rem; }
+        .form-grid { grid-template-columns: 1fr; }
+        .form-actions, .deactivate-row, .reset-form { align-items: stretch; flex-direction: column; }
+      }
+    

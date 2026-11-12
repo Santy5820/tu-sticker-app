@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
-import { AuthResponse, UserPublic } from '../models/api';
+import { AuthResponse } from '../../features/auth/models/auth.model';
+import { UserPublic } from '../../features/admin/users/models/user.model';
 
 @Injectable({ providedIn: 'root' })
 export class SessionService {

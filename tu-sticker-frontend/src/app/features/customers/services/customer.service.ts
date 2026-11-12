@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { CustomerProfile } from '../models/api';
+import { environment } from '../../../../environments/environment';
+import { CustomerProfile } from '../models/customer.model';
 
 @Injectable({ providedIn: 'root' })
 export class CustomerService {

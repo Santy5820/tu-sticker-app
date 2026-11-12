@@ -1,0 +1,35 @@
+
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Tu Sticker</p>
+        <h1>Personaliza tus stickers con estilo.</h1>
+        <p class="lead">Productos premium para branding, regalos y detalles personalizados.</p>
+      </div>
+    </section>
+
+    <section class="catalog">
+      <div class="section-head">
+        <h2>Productos destacados</h2>
+        <a routerLink="/products">Ver todos</a>
+      </div>
+
+      <div class="grid" *ngIf="products.length; else emptyState">
+        <article class="card" *ngFor="let product of products">
+          <img [src]="product.images[0] || 'https://placehold.co/600x400?text=Tu+Sticker'" [alt]="product.name" />
+          <div class="card-body">
+            <span class="tag">{{ product.category }}</span>
+            <h3>{{ product.name }}</h3>
+            <p>{{ product.description }}</p>
+            <div class="meta">
+              <strong>{{ product.price | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+              <a [routerLink]="['/products', product.slug]">Ver detalle</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <ng-template #emptyState>
+        <p class="empty">No hay productos disponibles por el momento.</p>
+      </ng-template>
+    </section>
+  

@@ -1,0 +1,59 @@
+
+    <div class="admin-layout" [class.collapsed]="collapsed">
+      <aside class="sidebar" [attr.aria-label]="collapsed ? 'Menú administrativo contraído' : 'Menú administrativo'">
+        <div class="sidebar-brand">
+          <span class="brand-mark">TS</span>
+          <span class="brand-name" *ngIf="!collapsed">Administración</span>
+        </div>
+
+        <p class="nav-caption" *ngIf="!collapsed">ESPACIO DE TRABAJO</p>
+        <nav class="navigation">
+          <a *ngFor="let item of navigationItems"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: item.path === '/admin' }"
+            [attr.title]="collapsed ? item.label : null"
+            [attr.aria-label]="collapsed ? item.label : null">
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+            <span class="nav-label" *ngIf="!collapsed">{{ item.label }}</span>
+            <span class="active-mark" *ngIf="!collapsed"></span>
+          </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <button type="button" class="collapse-button" (click)="toggleMenu()"
+            [attr.aria-label]="collapsed ? 'Mostrar menú' : 'Ocultar menú'"
+            [attr.title]="collapsed ? 'Mostrar menú' : 'Ocultar menú'">
+            <span aria-hidden="true">{{ collapsed ? '→' : '←' }}</span>
+            <span *ngIf="!collapsed">Ocultar menú</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="workspace-header">
+          <nav class="breadcrumbs" aria-label="Ruta de navegación">
+            <a routerLink="/admin">Panel</a>
+            <ng-container *ngIf="section">
+              <span aria-hidden="true">/</span>
+              <a *ngIf="sectionPath; else currentSection" [routerLink]="sectionPath">{{ section }}</a>
+              <ng-template #currentSection><span>{{ section }}</span></ng-template>
+            </ng-container>
+            <ng-container *ngIf="detail">
+              <span aria-hidden="true">/</span>
+              <span class="current-crumb">{{ detail }}</span>
+            </ng-container>
+          </nav>
+          <div class="admin-user">
+            <span class="user-avatar" aria-hidden="true">{{ administratorInitials }}</span>
+            <span class="user-name">{{ administratorName }}</span>
+            <span class="role-label">Administrador</span>
+          </div>
+        </header>
+
+        <main class="workspace-content">
+          <router-outlet></router-outlet>
+        </main>
+      </div>
+    </div>
+  

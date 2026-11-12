@@ -1,0 +1,142 @@
+
+    <section class="page" *ngIf="order">
+      <header class="page-header">
+        <div>
+          <a routerLink="/admin/orders" class="back-link">← Volver a pedidos</a>
+          <h1>Editar pedido</h1>
+          <p>{{ order.orderNumber }}</p>
+        </div>
+      </header>
+
+      <p class="error" *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+      <p class="success" *ngIf="successMessage" role="status">{{ successMessage }}</p>
+      <p class="warning">
+        Los cambios en productos y cantidades ajustan el inventario automáticamente.
+        Al editar el estado del pago, confirma que el pago se haya verificado por fuera del sistema.
+      </p>
+
+      <form (ngSubmit)="save()" #orderForm="ngForm">
+        <section class="form-section">
+          <h2>Cliente</h2>
+          <label>
+            Cuenta asociada
+            <select name="customerId" [(ngModel)]="customerId" required (ngModelChange)="selectCustomer($event)">
+              <option *ngFor="let customer of customers" [value]="customer._id">
+                {{ customer.firstName }} {{ customer.lastName }} · {{ customer.email }}
+                {{ customer.isActive ? '' : '(inactivo; pedido actual)' }}
+              </option>
+            </select>
+          </label>
+          <div class="form-grid">
+            <label>Nombre<input name="firstName" [(ngModel)]="address.firstName" required maxlength="100" /></label>
+            <label>Apellido<input name="lastName" [(ngModel)]="address.lastName" required maxlength="100" /></label>
+            <label>Correo<input name="email" type="email" [(ngModel)]="address.email" required maxlength="200" /></label>
+            <label>Teléfono<input name="phone" [(ngModel)]="address.phone" maxlength="40" /></label>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h2>Productos y precios</h2>
+            <button type="button" class="secondary-button" (click)="addItem()">Añadir producto</button>
+          </div>
+          <p class="muted" *ngIf="!items.length">Agrega al menos un producto para guardar el pedido.</p>
+          <article class="item-card" *ngFor="let item of items; let itemIndex = index">
+            <div class="item-heading">
+              <strong>Producto {{ itemIndex + 1 }}</strong>
+              <button type="button" class="remove-button" (click)="removeItem(itemIndex)">Eliminar</button>
+            </div>
+            <div class="form-grid item-fields">
+              <label class="wide-field">
+                Producto
+                <select [name]="'product-' + itemIndex" [(ngModel)]="item.productId"
+                  (ngModelChange)="selectProduct(item, $event)" required>
+                  <option value="" disabled>Selecciona un producto</option>
+                  <option *ngFor="let product of products" [value]="product._id">
+                    {{ product.name }}{{ product.isActive ? '' : ' (inactivo)' }}
+                  </option>
+                </select>
+              </label>
+              <label>Cantidad
+                <input [name]="'quantity-' + itemIndex" type="number" min="1" step="1"
+                  [(ngModel)]="item.quantity" required />
+              </label>
+              <label>Precio unitario (COP)
+                <input [name]="'price-' + itemIndex" type="number" min="0" step="1"
+                  [(ngModel)]="item.unitPrice" required />
+              </label>
+            </div>
+
+            <div class="customizations">
+              <div class="section-heading">
+                <h3>Personalizaciones</h3>
+                <button type="button" class="text-button" (click)="addCustomization(item)">Añadir</button>
+              </div>
+              <div class="customization-row" *ngFor="let customization of item.customizations; let customizationIndex = index">
+                <label>Nombre
+                  <input [name]="'custom-name-' + itemIndex + '-' + customizationIndex"
+                    [(ngModel)]="customization.name" required maxlength="100" />
+                </label>
+                <label>Valor (COP)
+                  <input [name]="'custom-value-' + itemIndex + '-' + customizationIndex" type="number"
+                    min="0" step="1" [(ngModel)]="customization.value" required />
+                </label>
+                <button type="button" class="remove-button" (click)="removeCustomization(item, customizationIndex)">Quitar</button>
+              </div>
+            </div>
+            <p class="line-total">Subtotal de línea: {{ lineTotal(item) | currency:'COP':'symbol-narrow':'1.0-0' }}</p>
+          </article>
+          <div class="total-row"><span>Total calculado</span><strong>{{ total | currency:'COP':'symbol-narrow':'1.0-0' }}</strong></div>
+        </section>
+
+        <section class="form-section">
+          <h2>Dirección de entrega</h2>
+          <label>Dirección<input name="street" [(ngModel)]="address.street" required maxlength="200" /></label>
+          <div class="form-grid">
+            <label>Ciudad<input name="city" [(ngModel)]="address.city" required maxlength="100" /></label>
+            <label>Departamento / Estado<input name="state" [(ngModel)]="address.state" required maxlength="100" /></label>
+            <label>Código postal<input name="postalCode" [(ngModel)]="address.postalCode" maxlength="20" /></label>
+            <label>País<input name="country" [(ngModel)]="address.country" required maxlength="80" /></label>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h2>Estado y pago</h2>
+          <div class="form-grid">
+            <label>Estado del pedido
+              <select name="status" [(ngModel)]="status" required>
+                <option *ngFor="let value of statuses" [value]="value">{{ statusLabel(value) }}</option>
+              </select>
+            </label>
+            <label>Estado del pago
+              <select name="paymentStatus" [(ngModel)]="paymentStatus" required>
+                <option value="PENDING">Pendiente</option>
+                <option value="PAID">Pagado</option>
+                <option value="CANCELLED">Cancelado</option>
+              </select>
+            </label>
+            <label>Método de pago
+              <select name="paymentMethod" [(ngModel)]="paymentMethod" required>
+                <option value="WOMPI">Wompi</option>
+                <option value="WHATSAPP_DEPOSIT">Abono por WhatsApp</option>
+              </select>
+            </label>
+            <label>Valor por cobrar ahora (COP)
+              <input name="amountDueNow" type="number" min="0" [max]="total" step="1"
+                [(ngModel)]="amountDueNow" required />
+            </label>
+          </div>
+        </section>
+
+        <footer class="form-actions">
+          <a routerLink="/admin/orders" class="cancel-link">Cancelar</a>
+          <button type="submit" class="save-button" [disabled]="saving || !orderForm.valid || !items.length || amountDueNow > total">
+            {{ saving ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+        </footer>
+      </form>
+    </section>
+
+    <p class="loading" *ngIf="!order && !errorMessage">Cargando pedido…</p>
+    <p class="error page-error" *ngIf="!order && errorMessage" role="alert">{{ errorMessage }}</p>
+  

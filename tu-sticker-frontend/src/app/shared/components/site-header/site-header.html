@@ -1,0 +1,25 @@
+
+    <header class="topbar">
+      <div class="brand">Tu Sticker</div>
+
+      <nav class="nav">
+        <a routerLink="/shop" routerLinkActive="active">Shop</a>
+        <a routerLink="/products" routerLinkActive="active">Productos</a>
+        <a routerLink="/cart" routerLinkActive="active">Carrito</a>
+        <a routerLink="/orders" routerLinkActive="active">Pedidos</a>
+        <a routerLink="/admin" routerLinkActive="active">Admin</a>
+      </nav>
+
+      <div class="actions" *ngIf="!authService.isAuthenticated(); else signedIn">
+        <a routerLink="/login" class="btn btn-light">Iniciar sesión</a>
+        <a routerLink="/register" class="btn btn-primary">Registrarse</a>
+      </div>
+
+      <ng-template #signedIn>
+        <div class="actions">
+          <span class="user-pill">{{ authService.currentUser()?.name || 'Usuario' }}</span>
+          <button type="button" class="btn btn-light" (click)="logout()">Cerrar sesión</button>
+        </div>
+      </ng-template>
+    </header>
+  

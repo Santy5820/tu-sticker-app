@@ -1,0 +1,139 @@
+
+    <section class="page">
+      <a class="back-link" routerLink="/admin/products">← Volver a productos</a>
+      <header class="page-heading">
+        <div>
+          <p class="eyebrow">Catálogo</p>
+          <h1>Crear producto</h1>
+          <p class="muted">Completa la información del producto. Podrás editarla después.</p>
+        </div>
+      </header>
+
+      <form class="editor" (ngSubmit)="createProduct()">
+        <p class="error" *ngIf="formError">{{ formError }}</p>
+        <p class="error" *ngIf="categoriesError">{{ categoriesError }}</p>
+
+        <section class="section">
+          <div class="section-heading">
+            <div>
+              <span class="step">1</span>
+              <h2>Información del producto</h2>
+            </div>
+            <p class="muted">Los campos marcados con * son obligatorios.</p>
+          </div>
+          <div class="form-grid">
+            <label>
+              Nombre *
+              <input name="name" [(ngModel)]="draft.name" maxlength="120" required
+                placeholder="Ej. Impresión de calcomanías" />
+            </label>
+            <label>
+              Categoría *
+              <select name="category" [(ngModel)]="draft.category" required>
+                <option value="" disabled>Selecciona una categoría</option>
+                <option *ngFor="let category of categories" [value]="category.slug">{{ category.name }}</option>
+              </select>
+            </label>
+            <label>
+              Precio base (COP) *
+              <input name="price" type="number" [(ngModel)]="draft.price" min="1" step="1" required />
+            </label>
+            <label class="checkbox-card">
+              <input name="isCustomizable" type="checkbox" [(ngModel)]="draft.isCustomizable" />
+              <span>
+                <strong>Producto personalizable</strong>
+                <small>Permite definir opciones con valores adicionales.</small>
+              </span>
+            </label>
+            <label class="full-width">
+              Descripción *
+              <textarea name="description" [(ngModel)]="draft.description" rows="5" required
+                placeholder="Describe las características del producto"></textarea>
+            </label>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading">
+            <div>
+              <span class="step">2</span>
+              <h2>Imágenes</h2>
+            </div>
+            <p class="muted">Opcional · Hasta 8 imágenes.</p>
+          </div>
+          <label>
+            Seleccionar imágenes del producto
+            <input name="productImages" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple (change)="selectImages($event)" />
+            <small>JPG, PNG, WEBP o GIF · máximo 8 MB por imagen.</small>
+          </label>
+          <div class="selected-images" *ngIf="selectedImages.length">
+            <div class="selected-image" *ngFor="let image of selectedImages; let i = index">
+              <span>{{ image.name }} <small>({{ formatFileSize(image.size) }})</small></span>
+              <button type="button" class="remove-button" (click)="removeSelectedImage(i)">Quitar</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" *ngIf="draft.isCustomizable">
+          <div class="section-heading">
+            <div>
+              <span class="step">3</span>
+              <h2>Opciones personalizables</h2>
+            </div>
+            <button type="button" class="secondary-button" (click)="addCustomization()">Añadir opción</button>
+          </div>
+          <label>
+            Forma de seleccionar las opciones
+            <select name="customizationSelectionMode" [(ngModel)]="draft.customizationSelectionMode">
+              <option value="single">Elegir una sola opción</option>
+              <option value="multiple">Combinar varias opciones</option>
+            </select>
+            <small *ngIf="draft.customizationSelectionMode === 'single'">
+              Úsalo cuando las opciones sean excluyentes, por ejemplo, los tamaños de un cuadro.
+              Si una opción está marcada como obligatoria, el cliente deberá elegir una del grupo.
+            </small>
+            <small *ngIf="draft.customizationSelectionMode !== 'single'">
+              Úsalo cuando se puedan combinar opciones, por ejemplo laminado y asistencia de diseño.
+            </small>
+          </label>
+          <p class="muted">Configura el nombre, el incremento de precio y el dato que debe proporcionar el cliente.</p>
+          <p class="empty-state" *ngIf="!draft.customizations?.length">
+            Añade una opción para que este producto pueda personalizarse.
+          </p>
+          <div *ngFor="let customization of draft.customizations; let i = index" class="customization-row">
+            <label>
+              Nombre de la opción *
+              <input [name]="'customization-name-' + i" [(ngModel)]="customization.name" required
+                placeholder="Ej. Laminación" />
+            </label>
+            <label>
+              Incremento (COP) *
+              <input [name]="'customization-value-' + i" type="number" [(ngModel)]="customization.value"
+                min="0" step="1" required />
+            </label>
+            <label>
+              Dato solicitado
+              <select [name]="'customization-type-' + i" [(ngModel)]="customization.inputType">
+                <option value="none">Ninguno</option>
+                <option value="text">Texto</option>
+                <option value="file">Archivo</option>
+              </select>
+            </label>
+            <label class="checkbox-card compact">
+              <input [name]="'customization-required-' + i" type="checkbox" [(ngModel)]="customization.required" />
+              <span><strong>Dato obligatorio</strong></span>
+            </label>
+            <button type="button" class="remove-button" (click)="removeCustomization(i)">Quitar opción</button>
+          </div>
+        </section>
+
+        <footer class="form-actions">
+          <button type="button" class="secondary-button" routerLink="/admin/products">Cancelar</button>
+          <button type="submit" class="primary-button" [disabled]="saving || categoriesLoading || !categories.length">
+            {{ saving ? 'Guardando producto…' : 'Crear producto' }}
+          </button>
+        </footer>
+      </form>
+    </section>
+  

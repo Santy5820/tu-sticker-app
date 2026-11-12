@@ -17,8 +17,8 @@ import { OrdersPageComponent } from './features/orders/orders-page/orders-page.c
 import { ProductDetailComponent } from './features/shop/product-detail/product-detail.component';
 import { ProductListComponent } from './features/shop/product-list/product-list.component';
 import { ShopHomeComponent } from './features/shop/shop-home/shop-home.component';
-import { Order } from './core/models/api';
-import { OrderService } from './core/services/order.service';
+import { Order } from './features/orders/models/order.model';
+import { OrderService } from './features/orders/services/order.service';
 
 const adminOrderResolver: ResolveFn<Order> = (route) =>
     inject(OrderService).getById(route.paramMap.get('id') ?? '');
@@ -64,6 +64,26 @@ export const routes: Routes = [
             { path: 'products/new', component: ProductCreateAdminComponent },
             { path: 'products/:slug', component: ProductEditorAdminComponent },
             { path: 'categories', component: CategoriesAdminComponent },
+            {
+                path: 'finance',
+                children: [
+                    {
+                        path: '',
+                        loadComponent: () => import('./features/admin/finance/finance-admin.component')
+                            .then((module) => module.FinanceAdminComponent),
+                    },
+                    {
+                        path: 'new',
+                        loadComponent: () => import('./features/admin/finance/finance-movement-form.component')
+                            .then((module) => module.FinanceMovementFormComponent),
+                    },
+                    {
+                        path: ':id/edit',
+                        loadComponent: () => import('./features/admin/finance/finance-movement-form.component')
+                            .then((module) => module.FinanceMovementFormComponent),
+                    },
+                ],
+            },
             {
                 path: 'orders',
                 loadComponent: () => import('./features/admin/orders/orders-admin.component')

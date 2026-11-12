@@ -1,0 +1,49 @@
+
+      :host { display: block; }
+      .page { max-width: 960px; margin: 0 auto; padding: 2rem; }
+      .back-link { display: inline-block; margin-bottom: 1.25rem; color: #9a3412; font-weight: 700; text-decoration: none; }
+      .page-heading { margin-bottom: 1.5rem; }
+      h1, h2, p { margin-top: 0; }
+      h1 { margin-bottom: .4rem; font-size: 1.8rem; }
+      h2 { margin: 0; font-size: 1.15rem; }
+      .eyebrow { margin-bottom: .45rem; color: #c2410c; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+      .muted, label small { color: #64748b; }
+      .editor { display: grid; gap: 1.1rem; }
+      .section { display: grid; gap: 1.15rem; padding: 1.4rem; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; }
+      .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+      .section-heading > div { display: flex; align-items: center; gap: .7rem; }
+      .section-heading p { margin: 0; text-align: right; }
+      .step { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: #ffedd5; color: #9a3412; font-weight: 800; }
+      .form-grid, .customization-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+      .customization-row { padding: 1rem; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+      label { display: grid; gap: .45rem; color: #334155; font-size: .9rem; font-weight: 650; }
+      label small { font-size: .8rem; font-weight: 400; }
+      input, select, textarea { width: 100%; box-sizing: border-box; padding: .75rem .8rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; color: #0f172a; font: inherit; }
+      .full-width { grid-column: 1 / -1; }
+      .checkbox-card { display: flex; align-items: center; gap: .75rem; min-height: 48px; padding: .55rem .75rem; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+      .checkbox-card input { width: auto; }
+      .checkbox-card span { display: grid; gap: .2rem; }
+      .checkbox-card small { font-size: .78rem; font-weight: 400; }
+      .checkbox-card.compact { align-self: end; }
+      .selected-images { display: grid; gap: .5rem; }
+      .selected-image { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem .8rem; border: 1px solid #e2e8f0; border-radius: 8px; }
+      .selected-image small { color: #64748b; }
+      .form-actions { display: flex; justify-content: flex-end; gap: .75rem; padding: .5rem 0 1rem; }
+      button { border: 0; border-radius: 8px; padding: .75rem 1rem; font: inherit; font-weight: 700; cursor: pointer; }
+      button:disabled { cursor: wait; opacity: .65; }
+      .primary-button { background: #c2410c; color: white; }
+      .secondary-button { background: #e2e8f0; color: #0f172a; }
+      .remove-button { justify-self: start; background: #fee2e2; color: #991b1b; font-size: .82rem; }
+      .empty-state { margin: 0; padding: 1rem; border: 1px dashed #cbd5e1; border-radius: 9px; color: #64748b; text-align: center; }
+      .error { margin: 0; color: #b91c1c; }
+      @media (max-width: 700px) {
+        .page { padding: 1.25rem; }
+        .section { padding: 1rem; }
+        .section-heading { align-items: flex-start; flex-direction: column; }
+        .section-heading p { text-align: left; }
+        .form-grid, .customization-row { grid-template-columns: 1fr; }
+        .full-width { grid-column: auto; }
+        .form-actions { flex-direction: column-reverse; }
+        .form-actions button { width: 100%; }
+      }
+    

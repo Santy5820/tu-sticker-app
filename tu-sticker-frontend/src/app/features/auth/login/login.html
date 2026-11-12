@@ -1,0 +1,22 @@
+
+    <section class="auth-shell">
+      <form class="auth-card" [formGroup]="form" (ngSubmit)="submit()">
+        <h2>Iniciar sesión</h2>
+
+        <label>
+          Correo electrónico
+          <input type="email" formControlName="email" placeholder="ana@example.com" />
+        </label>
+
+        <label>
+          Contraseña
+          <input type="password" formControlName="password" placeholder="••••••••" />
+        </label>
+
+        <button type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Ingresando…' : 'Entrar' }}</button>
+
+        <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+        <p class="muted">¿No tienes cuenta? <a routerLink="/register" [queryParams]="returnUrl !== '/shop' ? { returnUrl } : null">Crear una</a></p>
+      </form>
+    </section>
+  

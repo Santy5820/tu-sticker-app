@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, of, tap } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { Cart, PaymentAvailability, WompiCheckoutResponse } from '../models/api';
-import { SessionService } from '../auth/session.service';
+import { environment } from '../../../../environments/environment';
+import { SessionService } from '../../../core/auth/session.service';
+import { Cart, PaymentAvailability, WompiCheckoutResponse } from '../models/cart.model';
 
 @Injectable({ providedIn: 'root' })
 export class CartService {

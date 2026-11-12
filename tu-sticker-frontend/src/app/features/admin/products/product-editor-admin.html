@@ -1,0 +1,159 @@
+
+    <section class="page">
+      <a class="back-link" routerLink="/admin/products">← Volver a productos</a>
+      <p class="muted" *ngIf="loading">Cargando producto…</p>
+      <p class="error" *ngIf="loadError">{{ loadError }}</p>
+
+      <form *ngIf="!loading && product" class="editor" (ngSubmit)="saveProduct()">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">Administración de productos</p>
+            <h1>Editar producto</h1>
+            <p class="muted">Slug actual: <code>{{ product.slug }}</code></p>
+          </div>
+          <span class="status" [class.inactive]="!draft.isActive">
+            {{ draft.isActive ? 'Activo' : 'Inactivo' }}
+          </span>
+        </div>
+
+        <p class="error" *ngIf="formError">{{ formError }}</p>
+
+        <section class="section">
+          <h2>Información general</h2>
+          <div class="form-grid">
+            <label>
+              Nombre
+              <input name="name" [(ngModel)]="draft.name" maxlength="120" required />
+            </label>
+            <label>
+              Categoría
+              <select name="category" [(ngModel)]="draft.category" required>
+                <option value="" disabled>Selecciona una categoría</option>
+                <option *ngFor="let category of categories" [value]="category.slug">
+                  {{ category.name }}{{ category.isActive ? '' : ' (inactiva)' }}
+                </option>
+              </select>
+            </label>
+            <label>
+              Precio base (COP)
+              <input name="price" type="number" [(ngModel)]="draft.price" min="1" step="1" required />
+            </label>
+            <label class="checkbox-label">
+              <input name="isActive" type="checkbox" [(ngModel)]="draft.isActive" />
+              Producto activo y visible en la tienda
+            </label>
+            <label class="full-width">
+              Descripción
+              <textarea name="description" [(ngModel)]="draft.description" rows="4" required></textarea>
+            </label>
+            <label class="full-width">
+              Añadir imágenes al producto
+              <input name="productImages" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple (change)="selectImages($event)" />
+              <small>Imágenes JPG, PNG, WEBP o GIF; máximo 8 MB cada una y hasta 8 por producto.</small>
+            </label>
+          </div>
+          <div class="image-gallery" *ngIf="imageUrls.length">
+            <article class="image-card" *ngFor="let image of imageUrls">
+              <img [src]="image" [alt]="product.name + ' imagen de producto'" />
+              <button type="button" class="danger-button" (click)="removeExistingImage(image)">Quitar</button>
+            </article>
+          </div>
+          <div class="selected-images" *ngIf="selectedImages.length">
+            <div class="selected-image" *ngFor="let image of selectedImages; let i = index">
+              <span>{{ image.name }} <small>({{ formatFileSize(image.size) }})</small></span>
+              <button type="button" class="danger-button" (click)="removeSelectedImage(i)">Quitar</button>
+            </div>
+          </div>
+          <p class="muted" *ngIf="!imageUrls.length && !selectedImages.length">Este producto todavía no tiene imágenes.</p>
+        </section>
+
+        <section class="section">
+          <h2>Inventario y abastecimiento</h2>
+          <div class="form-grid">
+            <label class="checkbox-label">
+              <input name="inventoryManaged" type="checkbox" [(ngModel)]="draft.inventoryManaged" />
+              Gestionar inventario
+            </label>
+            <label>
+              Umbral de alerta de inventario
+              <input name="stockAlertThreshold" type="number" [(ngModel)]="draft.stockAlertThreshold" min="0" step="1" />
+            </label>
+            <label class="checkbox-label">
+              <input name="requiresSupplierFallback" type="checkbox" [(ngModel)]="draft.requiresSupplierFallback" />
+              Permitir abastecimiento de proveedor cuando no haya existencias
+            </label>
+            <div class="read-only-field">
+              <span>Existencias actuales</span>
+              <strong>{{ product.stock ?? 0 }}</strong>
+              <small>Las existencias se modifican desde el módulo de inventario.</small>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading">
+            <div>
+              <h2>Personalizaciones</h2>
+              <p class="muted">Cada valor es un incremento al precio base en COP.</p>
+            </div>
+            <label class="checkbox-label">
+              <input name="isCustomizable" type="checkbox" [(ngModel)]="draft.isCustomizable" />
+              Producto personalizable
+            </label>
+          </div>
+
+          <ng-container *ngIf="draft.isCustomizable">
+            <label>
+              Forma de seleccionar las opciones
+              <select name="customizationSelectionMode" [(ngModel)]="draft.customizationSelectionMode">
+                <option value="single">Elegir una sola opción</option>
+                <option value="multiple">Combinar varias opciones</option>
+              </select>
+              <small *ngIf="draft.customizationSelectionMode === 'single'">
+                Para opciones excluyentes, como los tamaños de un cuadro. Si una opción está marcada como obligatoria,
+                el cliente deberá elegir una del grupo.
+              </small>
+              <small *ngIf="draft.customizationSelectionMode !== 'single'">
+                Para opciones que se pueden combinar, como laminado y asistencia de diseño.
+              </small>
+            </label>
+            <div class="section-actions">
+              <button type="button" class="secondary-button" (click)="addCustomization()">Añadir opción</button>
+            </div>
+            <div *ngFor="let customization of customizations; let i = index" class="customization-row">
+              <label>
+                Nombre
+                <input [name]="'customization-name-' + i" [(ngModel)]="customization.name" required />
+              </label>
+              <label>
+                Incremento (COP)
+                <input [name]="'customization-value-' + i" type="number" [(ngModel)]="customization.value" min="0" step="1" required />
+              </label>
+              <label>
+                Dato solicitado
+                <select [name]="'customization-type-' + i" [(ngModel)]="customization.inputType">
+                  <option value="none">Ninguno</option>
+                  <option value="text">Texto</option>
+                  <option value="file">Archivo</option>
+                </select>
+              </label>
+              <label class="checkbox-label">
+                <input [name]="'customization-required-' + i" type="checkbox" [(ngModel)]="customization.required" />
+                Obligatorio
+              </label>
+              <button type="button" class="danger-button remove-button" (click)="removeCustomization(i)">Quitar opción</button>
+            </div>
+            <p class="muted" *ngIf="!customizations.length">Añade por lo menos una opción personalizable.</p>
+          </ng-container>
+        </section>
+
+        <div class="form-actions">
+          <button type="button" class="secondary-button" routerLink="/admin/products">Cancelar</button>
+          <button type="submit" class="primary-button" [disabled]="saving">
+            {{ saving ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  

@@ -1,8 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { Order, OrderAdminUpdateRequest, OrderCreateRequest } from '../models/api';
+import { environment } from '../../../../environments/environment';
+import { Order, OrderAdminUpdateRequest, OrderCreateRequest } from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {

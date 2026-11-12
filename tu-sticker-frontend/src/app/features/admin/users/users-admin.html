@@ -1,0 +1,76 @@
+
+    <section class="page">
+      <div class="page-heading">
+        <div>
+          <h1>Usuarios</h1>
+          <p>Consulta la información y los roles de las cuentas registradas.</p>
+        </div>
+        <a class="primary-button" routerLink="/admin/users/new">Crear usuario</a>
+      </div>
+
+      <p class="error" *ngIf="loadError" role="alert">{{ loadError }}</p>
+      <section class="panel" aria-label="Listado de usuarios">
+        <div class="filters">
+          <label class="search-field">
+            Buscar usuarios
+            <input type="search" [(ngModel)]="searchTerm" placeholder="Nombre o correo electrónico" />
+          </label>
+          <label>
+            Rol
+            <select [(ngModel)]="selectedRole">
+              <option value="all">Todos los roles</option>
+              <option *ngFor="let role of roles" [value]="role">{{ roleLabels[role] }}</option>
+            </select>
+          </label>
+          <label>
+            Estado
+            <select [(ngModel)]="selectedStatus">
+              <option value="all">Todos</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="muted" *ngIf="loading">Cargando usuarios…</p>
+        <ng-container *ngIf="!loading">
+          <p class="empty-state" *ngIf="!users.length && !loadError">Aún no existen usuarios.</p>
+          <p class="empty-state" *ngIf="users.length && !filteredUsers.length">
+            No hay usuarios que coincidan con la búsqueda o los filtros.
+          </p>
+          <div class="table-scroll" *ngIf="filteredUsers.length">
+            <table>
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Rol</th>
+                  <th>Estado</th>
+                  <th>Creado</th>
+                  <th><span class="visually-hidden">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let user of filteredUsers">
+                  <td>
+                    <strong>{{ user.name }}</strong>
+                    <span class="description">{{ user.email }}</span>
+                  </td>
+                  <td><span class="role-badge">{{ roleLabels[user.role] }}</span></td>
+                  <td>
+                    <span class="status" [class.inactive]="!user.isActive">
+                      {{ user.isActive ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </td>
+                  <td>{{ user.createdAt | date:'mediumDate' }}</td>
+                  <td class="actions">
+                    <a class="edit-button" [routerLink]="['/admin/users', user._id]"
+                      [attr.aria-label]="'Editar ' + user.name">Editar</a>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+      </section>
+    </section>
+  

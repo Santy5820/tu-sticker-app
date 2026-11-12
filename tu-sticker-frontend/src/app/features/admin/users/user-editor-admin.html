@@ -1,0 +1,89 @@
+
+    <section class="page">
+      <a class="back-link" routerLink="/admin/users">← Volver a usuarios</a>
+      <div class="page-heading">
+        <div>
+          <h1>{{ isCreateMode ? 'Crear usuario' : 'Editar usuario' }}</h1>
+          <p *ngIf="editingUser">Consulta y modifica la información de {{ editingUser.name }}.</p>
+          <p *ngIf="isCreateMode">Registra una cuenta y asígnale su rol de acceso.</p>
+        </div>
+      </div>
+
+      <p class="error" *ngIf="loadError" role="alert">{{ loadError }}</p>
+      <ng-container *ngIf="!loadError">
+        <form class="user-form" (ngSubmit)="saveUser()">
+          <h2>Información del usuario</h2>
+          <p class="error" *ngIf="formError" role="alert">{{ formError }}</p>
+          <div class="form-grid">
+            <label>
+              Nombre
+              <input name="name" [(ngModel)]="draft.name" required maxlength="120" autocomplete="name" />
+            </label>
+            <label>
+              Correo electrónico
+              <input name="email" [(ngModel)]="draft.email" required type="email" maxlength="254" autocomplete="email" />
+            </label>
+            <label>
+              Rol
+              <select name="role" [(ngModel)]="draft.role" (ngModelChange)="onRoleChange($event)" required>
+                <option *ngFor="let role of roles" [ngValue]="role">{{ roleLabels[role] }}</option>
+              </select>
+            </label>
+            <label *ngIf="draft.role === 'CUSTOMER'">
+              Cliente asociado
+              <select name="customerId" [(ngModel)]="draft.customerId" required>
+                <option value="">Selecciona un cliente</option>
+                <option *ngFor="let customer of availableCustomers" [value]="customer._id">
+                  {{ customer.firstName }} {{ customer.lastName }} · {{ customer.email }}
+                </option>
+              </select>
+              <small *ngIf="customersLoading">Cargando clientes…</small>
+              <small class="error" *ngIf="customersError">{{ customersError }}</small>
+            </label>
+            <label *ngIf="isCreateMode">
+              Contraseña inicial
+              <input name="password" [(ngModel)]="draft.password" required type="password" autocomplete="new-password" />
+            </label>
+            <label class="checkbox-field" *ngIf="editingUser">
+              <input name="isActive" [(ngModel)]="draft.isActive" type="checkbox" />
+              Cuenta activa
+            </label>
+          </div>
+          <div class="form-actions">
+            <a class="secondary-button" routerLink="/admin/users">Cancelar</a>
+            <button type="submit" class="primary-button" [disabled]="saving">
+              {{ saving ? 'Guardando…' : isCreateMode ? 'Crear usuario' : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+
+        <section class="management-panel" *ngIf="editingUser">
+          <div>
+            <h2>Acceso a la cuenta</h2>
+            <p>Restablece la contraseña o desactiva la cuenta del usuario.</p>
+          </div>
+          <button type="button" class="secondary-button" (click)="showResetForm = !showResetForm">
+            {{ showResetForm ? 'Cancelar restablecimiento' : 'Restablecer contraseña' }}
+          </button>
+          <form *ngIf="showResetForm" class="reset-form" (ngSubmit)="resetPassword()">
+            <p class="error" *ngIf="resetError" role="alert">{{ resetError }}</p>
+            <label>
+              Nueva contraseña
+              <input name="newPassword" [(ngModel)]="newPassword" required type="password" autocomplete="new-password" />
+            </label>
+            <button type="submit" class="primary-button" [disabled]="resetting">
+              {{ resetting ? 'Restableciendo…' : 'Guardar contraseña' }}
+            </button>
+          </form>
+          <div class="deactivate-row">
+            <p *ngIf="editingUser.isActive">Desactivar impide que el usuario inicie sesión.</p>
+            <p *ngIf="!editingUser.isActive">La cuenta está inactiva. Puedes reactivarla desde el formulario.</p>
+            <button *ngIf="editingUser.isActive" type="button" class="danger-button"
+              [disabled]="deactivating" (click)="deactivateUser()">
+              {{ deactivating ? 'Desactivando…' : 'Desactivar usuario' }}
+            </button>
+          </div>
+        </section>
+      </ng-container>
+    </section>
+  

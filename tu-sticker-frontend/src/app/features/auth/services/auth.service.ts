@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { AuthResponse, LoginRequest, RegisterRequest, UserPublic, UserRole } from '../models/api';
-import { SessionService } from '../auth/session.service';
-import { environment } from '../../../environments/environment';
+import { UserPublic, UserRole } from '../../admin/users/models/user.model';
+import { AuthResponse, LoginRequest, RegisterRequest } from '../models/auth.model';
+import { SessionService } from '../../../core/auth/session.service';
+import { environment } from '../../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

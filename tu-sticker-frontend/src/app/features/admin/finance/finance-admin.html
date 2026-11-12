@@ -1,0 +1,145 @@
+<section class="page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Finanzas</h1>
+      <p class="subtitle">Registra y consulta los ingresos y egresos de la empresa.</p>
+    </div>
+    <a class="primary-button" routerLink="/admin/finance/new">Registrar movimiento</a>
+  </header>
+
+  <p *ngIf="loadError" class="error" role="alert">{{ loadError }}</p>
+
+  <section class="summary" aria-label="Resumen de movimientos activos">
+    <article class="summary-card income-card">
+      <span>Ingresos activos del mes</span>
+      <strong>{{ totalIncome | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+    </article>
+    <article class="summary-card expense-card">
+      <span>Egresos activos del mes</span>
+      <strong>{{ totalExpenses | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+    </article>
+    <article class="summary-card balance-card">
+      <span>Balance registrado del mes</span>
+      <strong>{{ balance | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+    </article>
+  </section>
+  <label class="month-filter">
+    Mes del resumen
+    <input type="month" [(ngModel)]="selectedMonth" />
+  </label>
+  <p class="summary-note">Los totales incluyen únicamente movimientos activos del mes seleccionado.</p>
+
+  <section class="panel" aria-label="Listado de movimientos financieros">
+    <div class="panel-heading">
+      <div>
+        <h2>Movimientos</h2>
+        <p>Consulta y filtra los registros financieros.</p>
+      </div>
+      <button type="button" class="secondary-button refresh-button" [disabled]="loading" (click)="loadMovements()">
+        {{ loading ? 'Cargando…' : 'Actualizar' }}
+      </button>
+    </div>
+
+    <div class="filters">
+      <label class="search-field">
+        Buscar
+        <input type="search" [(ngModel)]="searchTerm" placeholder="Descripción, categoría o referencia" />
+      </label>
+      <label>
+        Tipo
+        <select [(ngModel)]="selectedType">
+          <option value="all">Todos</option>
+          <option value="INCOME">Ingresos</option>
+          <option value="EXPENSE">Egresos</option>
+        </select>
+      </label>
+      <label>
+        Estado
+        <select [(ngModel)]="selectedStatus">
+          <option value="all">Todos</option>
+          <option value="ACTIVE">Activos</option>
+          <option value="VOIDED">Anulados</option>
+        </select>
+      </label>
+      <label>
+        Categoría
+        <select [(ngModel)]="selectedCategory">
+          <option value="all">Todas</option>
+          <option *ngFor="let category of categories" [value]="category">{{ category }}</option>
+        </select>
+      </label>
+      <label>
+        Desde
+        <input type="date" [(ngModel)]="fromDate" />
+      </label>
+      <label>
+        Hasta
+        <input type="date" [(ngModel)]="toDate" />
+      </label>
+    </div>
+
+    <p *ngIf="loading" class="empty-state">Cargando movimientos…</p>
+    <ng-container *ngIf="!loading">
+      <p *ngIf="!movements.length && !loadError" class="empty-state">Aún no hay movimientos financieros registrados.</p>
+      <p *ngIf="movements.length && !filteredMovements.length" class="empty-state">
+        No hay movimientos que coincidan con los filtros seleccionados.
+      </p>
+      <div *ngIf="filteredMovements.length" class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Descripción</th>
+              <th>Categoría</th>
+              <th>Método / referencia</th>
+              <th class="amount-column">Monto</th>
+              <th>Estado</th>
+              <th><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let movement of filteredMovements">
+              <td>{{ movement.transactionDate | date:'mediumDate' }}</td>
+              <td>
+                <span class="type-badge" [class.expense-badge]="movement.type === 'EXPENSE'">
+                  {{ typeLabel(movement.type) }}
+                </span>
+              </td>
+              <td>
+                <strong>{{ movement.description }}</strong>
+                <span *ngIf="movement.status === 'VOIDED' && movement.voidedAt" class="voided-date">
+                  Anulado {{ movement.voidedAt | date:'short' }}
+                </span>
+              </td>
+              <td>{{ movement.category }}</td>
+              <td>
+                <span>{{ movement.paymentMethod || '—' }}</span>
+                <span *ngIf="movement.paymentReference" class="reference">{{ movement.paymentReference }}</span>
+              </td>
+              <td class="amount-column" [class.expense-amount]="movement.type === 'EXPENSE'">
+                {{ movement.type === 'EXPENSE' ? '−' : '+' }}{{ movement.amount | currency:'COP':'symbol-narrow':'1.0-0' }}
+              </td>
+              <td>
+                <span class="status-badge" [class.voided-badge]="movement.status === 'VOIDED'">
+                  {{ movement.status === 'ACTIVE' ? 'Activo' : 'Anulado' }}
+                </span>
+              </td>
+              <td class="actions">
+                <a *ngIf="movement.status === 'ACTIVE'" class="text-button"
+                  [routerLink]="['/admin/finance', movement._id, 'edit']">Editar</a>
+                <button *ngIf="movement.status === 'ACTIVE'" type="button" class="danger-button"
+                  (click)="voidMovement(movement)">Anular</button>
+                <span *ngIf="movement.status === 'VOIDED'" class="muted">Sin acciones</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p *ngIf="filteredMovements.length" class="list-count">
+        Mostrando {{ filteredMovements.length }} movimiento{{ filteredMovements.length === 1 ? '' : 's' }}.
+      </p>
+    </ng-container>
+  </section>
+</section>

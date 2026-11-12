@@ -1,0 +1,23 @@
+
+    <section class="page">
+      <h1>Catálogo</h1>
+
+      <div class="grid" *ngIf="products.length; else emptyState">
+        <article class="card" *ngFor="let product of products">
+          <img [src]="product.images[0] || 'https://placehold.co/600x400?text=Sticker'" [alt]="product.name" />
+          <div class="card-body">
+            <h3>{{ product.name }}</h3>
+            <p>{{ product.description }}</p>
+            <div class="meta">
+              <strong>{{ product.price | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+              <a [routerLink]="['/products', product.slug]">Ver detalle</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <ng-template #emptyState>
+        <p class="empty">No hay productos para mostrar.</p>
+      </ng-template>
+    </section>
+  

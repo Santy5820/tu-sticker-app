@@ -1,0 +1,101 @@
+
+    <section class="page">
+      <div class="page-heading">
+        <div>
+          <h1>Categorías</h1>
+          <p>Organiza las categorías disponibles en el catálogo.</p>
+        </div>
+        <button type="button" class="primary-button" (click)="openCreateForm()">Añadir categoría</button>
+      </div>
+
+      <form *ngIf="showForm" class="category-form" (ngSubmit)="saveCategory()">
+        <div class="form-heading">
+          <h2>{{ editingCategory ? 'Editar categoría' : 'Nueva categoría' }}</h2>
+          <button type="button" class="close-button" aria-label="Cerrar formulario" (click)="closeForm()">×</button>
+        </div>
+
+        <p class="error" *ngIf="formError">{{ formError }}</p>
+        <div class="form-grid">
+          <label>
+            Nombre
+            <input name="name" [(ngModel)]="draft.name" required maxlength="100" />
+          </label>
+          <label class="description-field">
+            Descripción (opcional)
+            <textarea name="description" [(ngModel)]="draft.description" rows="2"></textarea>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="secondary-button" (click)="closeForm()">Cancelar</button>
+          <button type="submit" class="primary-button" [disabled]="saving">
+            {{ saving ? 'Guardando…' : editingCategory ? 'Guardar cambios' : 'Crear categoría' }}
+          </button>
+        </div>
+      </form>
+
+      <p class="error" *ngIf="loadError">{{ loadError }}</p>
+      <section class="panel" aria-label="Listado de categorías">
+        <div class="filters">
+          <label class="search-field">
+            <span>Buscar categorías</span>
+            <input type="search" [(ngModel)]="searchTerm" placeholder="Nombre o descripción" />
+          </label>
+          <label>
+            Estado
+            <select [(ngModel)]="selectedStatus">
+              <option value="all">Todas</option>
+              <option value="active">Activas</option>
+              <option value="inactive">Inactivas</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="muted" *ngIf="loading">Cargando categorías…</p>
+        <ng-container *ngIf="!loading">
+          <p class="empty-state" *ngIf="!categories.length && !loadError">
+            Aún no existen categorías.
+          </p>
+          <p class="empty-state" *ngIf="categories.length && !filteredCategories.length">
+            No hay categorías que coincidan con la búsqueda o el filtro.
+          </p>
+
+          <div class="table-scroll" *ngIf="filteredCategories.length">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Slug</th>
+                  <th>Descripción</th>
+                  <th>Estado</th>
+                  <th><span class="visually-hidden">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let category of filteredCategories">
+                  <td><strong>{{ category.name }}</strong></td>
+                  <td><code>{{ category.slug }}</code></td>
+                  <td>{{ category.description || '—' }}</td>
+                  <td>
+                    <span class="status" [class.inactive]="!category.isActive">
+                      {{ category.isActive ? 'Activa' : 'Inactiva' }}
+                    </span>
+                  </td>
+                  <td class="actions">
+                    <button type="button" class="secondary-button" (click)="openEditForm(category)">Editar</button>
+                    <button *ngIf="category.isActive" type="button" class="danger-button"
+                      [disabled]="busyCategoryId === category._id" (click)="deactivateCategory(category)">
+                      {{ busyCategoryId === category._id ? 'Procesando…' : 'Desactivar' }}
+                    </button>
+                    <button *ngIf="!category.isActive" type="button" class="secondary-button"
+                      [disabled]="busyCategoryId === category._id" (click)="reactivateCategory(category)">
+                      {{ busyCategoryId === category._id ? 'Procesando…' : 'Reactivar' }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+      </section>
+    </section>
+  

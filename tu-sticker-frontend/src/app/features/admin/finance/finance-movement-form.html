@@ -1,0 +1,63 @@
+<section class="page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Administración · Finanzas</p>
+      <h1>{{ isEditing ? 'Editar movimiento' : 'Registrar movimiento' }}</h1>
+      <p class="subtitle">
+        {{ isEditing ? 'Actualiza los datos del movimiento financiero.' : 'Registra un ingreso o egreso de la empresa.' }}
+      </p>
+    </div>
+    <a class="secondary-button" routerLink="/admin/finance">Volver a Finanzas</a>
+  </header>
+
+  <p *ngIf="loading" class="message">Cargando movimiento…</p>
+  <p *ngIf="loadError" class="error" role="alert">{{ loadError }}</p>
+
+  <form *ngIf="!loading && !loadError" class="movement-form" (ngSubmit)="saveMovement()">
+    <p *ngIf="formError" class="error" role="alert">{{ formError }}</p>
+
+    <div class="form-grid">
+      <label>
+        Tipo
+        <select name="type" [(ngModel)]="draft.type" required>
+          <option value="INCOME">Ingreso</option>
+          <option value="EXPENSE">Egreso</option>
+        </select>
+      </label>
+      <label>
+        Monto (COP)
+        <input name="amount" type="number" [(ngModel)]="draft.amount" min="1" step="1" required />
+      </label>
+      <label>
+        Fecha del movimiento
+        <input name="transactionDate" type="date" [(ngModel)]="draft.transactionDate" required />
+      </label>
+      <label>
+        Categoría
+        <input name="category" [(ngModel)]="draft.category" maxlength="100"
+          placeholder="Ej. ventas, servicios, insumos" required />
+      </label>
+      <label>
+        Método de pago (opcional)
+        <input name="paymentMethod" [(ngModel)]="draft.paymentMethod" maxlength="100"
+          placeholder="Ej. transferencia, efectivo" />
+      </label>
+      <label>
+        Referencia de pago (opcional)
+        <input name="paymentReference" [(ngModel)]="draft.paymentReference" maxlength="150" />
+      </label>
+      <label class="full-width">
+        Descripción
+        <textarea name="description" [(ngModel)]="draft.description" maxlength="1000" rows="4" required></textarea>
+      </label>
+    </div>
+
+    <p class="form-note">Los movimientos anulados se conservan en el historial y no se pueden editar.</p>
+    <div class="form-actions">
+      <a class="secondary-button" routerLink="/admin/finance">Cancelar</a>
+      <button type="submit" class="primary-button" [disabled]="saving">
+        {{ saving ? 'Guardando…' : isEditing ? 'Guardar cambios' : 'Guardar movimiento' }}
+      </button>
+    </div>
+  </form>
+</section>
