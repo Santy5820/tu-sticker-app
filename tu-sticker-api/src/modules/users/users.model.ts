@@ -15,6 +15,7 @@ export interface User {
     role: UserRole;
     customerId?: ObjectId;
     isActive: boolean;
+    emailVerifiedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }

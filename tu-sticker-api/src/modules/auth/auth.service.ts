@@ -1,19 +1,38 @@
 import { ObjectId } from "mongodb";
+import { createHash, randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
-import { getDb } from "../../config/database";
-import { Customer } from "../customers/customers.model";
-import { LoginInput, RegisterInput, User, UserRole } from "./auth.model";
+import { getClient } from "../../config/database";
+import { env } from "../../config/env";
+import { getEmailSender } from "../../shared/email/emailSender";
+import { CustomersService } from "../customers/customers.service";
+import {
+    LoginInput,
+    RegisterInput,
+    RegisterResult,
+    ResendVerificationInput,
+    User,
+    UserRole,
+    VerifyEmailInput,
+} from "./auth.model";
 import { AuthRepository } from "./auth.repository";
+import { PendingRegistration } from "./pendingRegistration.model";
+import { PendingRegistrationRepository } from "./pendingRegistration.repository";
+
+const RESEND_COOLDOWN_MS = 60 * 1000;
+/** Máximo de correos por solicitud pendiente; el contador se reinicia cuando la solicitud vence. */
+const MAX_VERIFICATION_EMAILS = 5;
 
 export class AuthService {
     private readonly authRepository = new AuthRepository();
+    private readonly pendingRepository = new PendingRegistrationRepository();
+    private readonly customersService = new CustomersService();
 
-    async register(data: RegisterInput): Promise<{ user: Omit<User, "password">; token: string }> {
+    async register(data: RegisterInput): Promise<RegisterResult> {
         const name = this.requireString(data.name, "name");
         const email = this.requireEmail(data.email);
-        const password = this.requireString(data.password, "password");
+        const password = this.requirePassword(data.password);
         const role = data.role === undefined ? "CUSTOMER" : this.requireRole(data.role);
 
         if (role !== "CUSTOMER") {
@@ -25,40 +44,120 @@ export class AuthService {
             throw new BadRequestError("Ya existe un usuario con ese correo electrónico");
         }
 
-        let customerId: ObjectId | undefined;
-        if (role === "CUSTOMER") {
-            customerId = await this.resolveCustomerId(email, name, data.customerId, data.phone, data.address);
+        this.customersService.validateRegistrationData({ phone: data.phone, address: data.address });
+
+        const pending = await this.pendingRepository.findByEmail(email);
+        if (pending && !this.canSendVerification(pending)) {
+            // Respuesta idéntica para no revelar el límite ni facilitar el envío masivo de correos.
+            return this.registerResult(email);
         }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
+        const { token, tokenHash } = this.createVerificationToken();
         const now = new Date();
-
-        const user = await this.authRepository.create({
-            name,
+        await this.pendingRepository.upsert({
             email,
-            password: hashedPassword,
-            role,
-            customerId,
-            isActive: true,
-            createdAt: now,
+            name,
+            passwordHash: await bcrypt.hash(password, 10),
+            phone: typeof data.phone === "string" && data.phone.trim() ? data.phone.trim() : undefined,
+            address: data.address ?? undefined,
+            tokenHash,
+            expiresAt: this.verificationExpiry(now),
+            sendCount: (pending?.sendCount ?? 0) + 1,
+            lastSentAt: now,
             updatedAt: now,
         });
+        await this.sendVerificationEmail(email, name, token);
 
-        if (customerId && user._id) {
-            await getDb().collection<Customer>("customers").updateOne(
-                { _id: customerId },
-                { $set: { userId: user._id, updatedAt: new Date() } }
+        return this.registerResult(email);
+    }
+
+    async verifyEmail(data: VerifyEmailInput): Promise<{ user: Omit<User, "password">; token: string }> {
+        const token = this.requireString(data.token, "token");
+        const password = this.requireString(data.password, "password");
+
+        const pending = await this.pendingRepository.findValidByTokenHash(this.hashToken(token));
+        if (!pending) {
+            throw new BadRequestError("El enlace de verificación no es válido o ya venció. Solicita uno nuevo.");
+        }
+
+        // La contraseña confirma que quien abre el enlace es quien hizo el registro.
+        if (!(await bcrypt.compare(password, pending.passwordHash))) {
+            throw new BadRequestError(
+                "La contraseña no coincide con la usada al registrarte. Si no reconoces este registro, vuelve a registrarte."
             );
         }
 
-        const token = this.signToken({
+        const session = getClient().startSession();
+        let user: User;
+        try {
+            user = await session.withTransaction(async () => {
+                if (await this.authRepository.findByEmail(pending.email)) {
+                    throw new BadRequestError("Esta cuenta ya fue verificada. Inicia sesión.");
+                }
+
+                const now = new Date();
+                const created = await this.authRepository.create({
+                    name: pending.name,
+                    email: pending.email,
+                    password: pending.passwordHash,
+                    role: "CUSTOMER",
+                    isActive: true,
+                    emailVerifiedAt: now,
+                    createdAt: now,
+                    updatedAt: now,
+                }, session);
+
+                const customerId = await this.customersService.linkOrCreateForVerifiedUser({
+                    userId: created._id as ObjectId,
+                    name: pending.name,
+                    email: pending.email,
+                    phone: pending.phone,
+                    address: pending.address,
+                }, session);
+                await this.authRepository.setCustomer(created._id as ObjectId, customerId, session);
+                await this.pendingRepository.deleteByEmail(pending.email, session);
+
+                return { ...created, customerId };
+            });
+        } catch (error) {
+            if (this.isDuplicateKeyError(error)) {
+                throw new BadRequestError("Esta cuenta ya fue verificada. Inicia sesión.");
+            }
+            throw error;
+        } finally {
+            await session.endSession();
+        }
+
+        const jwtToken = this.signToken({
             userId: String(user._id),
             email: user.email,
             role: user.role,
         });
-
         const { password: _password, ...userWithoutPassword } = user;
-        return { user: userWithoutPassword, token };
+        return { user: userWithoutPassword, token: jwtToken };
+    }
+
+    async resendVerification(data: ResendVerificationInput): Promise<{ message: string }> {
+        const message = "Si hay un registro pendiente para ese correo, te enviamos un nuevo enlace de verificación.";
+        const email = this.requireEmail(data.email);
+
+        const pending = await this.pendingRepository.findByEmail(email);
+        if (!pending || !this.canSendVerification(pending)) {
+            return { message };
+        }
+
+        const { token, tokenHash } = this.createVerificationToken();
+        const now = new Date();
+        await this.pendingRepository.upsert({
+            ...this.withoutMeta(pending),
+            tokenHash,
+            expiresAt: this.verificationExpiry(now),
+            sendCount: pending.sendCount + 1,
+            lastSentAt: now,
+            updatedAt: now,
+        });
+        await this.sendVerificationEmail(email, pending.name, token);
+        return { message };
     }
 
     async login(data: LoginInput): Promise<{ user: Omit<User, "password">; token: string }> {
@@ -104,64 +203,83 @@ export class AuthService {
         return { message: "Sesión cerrada correctamente" };
     }
 
-    private async resolveCustomerId(
-        email: string,
-        name: string,
-        customerId?: string,
-        phone?: string,
-        address?: Record<string, unknown>
-    ): Promise<ObjectId | undefined> {
-        if (customerId) {
-            return this.toObjectId(customerId);
-        }
-
-        const customerCollection = getDb().collection<Customer>("customers");
-        const existingCustomer = await customerCollection.findOne({ email: email.toLowerCase() });
-        if (existingCustomer?._id) {
-            return existingCustomer._id;
-        }
-
-        const parts = name.trim().split(/\s+/);
-        const firstName = parts[0] ?? "Cliente";
-        const lastName = parts.slice(1).join(" ") || "";
-
-        const createdCustomer = await customerCollection.insertOne({
-            firstName,
-            lastName,
-            fullName: name.trim(),
-            email: email.toLowerCase(),
-            phone: phone?.trim() || undefined,
-            addresses: address ? [this.normalizeAddress(address)] : [],
-            isActive: true,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        });
-
-        return createdCustomer.insertedId;
+    private registerResult(email: string): RegisterResult {
+        return {
+            message: "Te enviamos un correo para verificar tu cuenta. Revisa tu bandeja de entrada y la carpeta de spam.",
+            email,
+        };
     }
 
-    private normalizeAddress(address: Record<string, unknown>): {
-        alias?: string;
-        street: string;
-        city: string;
-        state: string;
-        postalCode?: string;
-        country: string;
-        isDefault?: boolean;
-        createdAt: Date;
-        updatedAt: Date;
-    } {
-        return {
-            alias: typeof address.alias === "string" ? address.alias : "Principal",
-            street: typeof address.street === "string" ? address.street : "",
-            city: typeof address.city === "string" ? address.city : "",
-            state: typeof address.state === "string" ? address.state : "",
-            postalCode: typeof address.postalCode === "string" ? address.postalCode : undefined,
-            country: typeof address.country === "string" ? address.country : "Colombia",
-            isDefault: true,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        };
+    private canSendVerification(pending: PendingRegistration): boolean {
+        const elapsed = Date.now() - pending.lastSentAt.getTime();
+        return elapsed >= RESEND_COOLDOWN_MS && pending.sendCount < MAX_VERIFICATION_EMAILS;
+    }
+
+    private createVerificationToken(): { token: string; tokenHash: string } {
+        const token = randomBytes(32).toString("base64url");
+        return { token, tokenHash: this.hashToken(token) };
+    }
+
+    private hashToken(token: string): string {
+        return createHash("sha256").update(token).digest("hex");
+    }
+
+    private verificationExpiry(from: Date): Date {
+        return new Date(from.getTime() + env.emailVerificationTtlHours * 60 * 60 * 1000);
+    }
+
+    private withoutMeta(pending: PendingRegistration): Omit<PendingRegistration, "_id" | "createdAt"> {
+        const { _id: _id, createdAt: _createdAt, ...rest } = pending;
+        return rest;
+    }
+
+    private async sendVerificationEmail(email: string, name: string, token: string): Promise<void> {
+        const link = `${env.frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;
+        const hours = env.emailVerificationTtlHours;
+        const safeName = this.escapeHtml(name);
+        await getEmailSender().send({
+            to: { email, name },
+            subject: "Confirma tu cuenta en Tu Stickerr",
+            text: [
+                `Hola ${name},`,
+                "",
+                "Para activar tu cuenta en Tu Stickerr abre este enlace y confirma tu contraseña:",
+                link,
+                "",
+                `El enlace vence en ${hours} horas.`,
+                "Si no creaste esta cuenta, ignora este mensaje.",
+            ].join("\n"),
+            html: `
+                <p>Hola ${safeName},</p>
+                <p>Para activar tu cuenta en Tu Stickerr abre este enlace y confirma tu contraseña:</p>
+                <p><a href="${link}">Verificar mi correo</a></p>
+                <p>El enlace vence en ${hours} horas.</p>
+                <p>Si no creaste esta cuenta, ignora este mensaje.</p>
+            `,
+        });
+    }
+
+    private escapeHtml(value: string): string {
+        return value
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    private isDuplicateKeyError(error: unknown): boolean {
+        return typeof error === "object" && error !== null && (error as { code?: unknown }).code === 11000;
+    }
+
+    private requirePassword(value: unknown): string {
+        if (typeof value !== "string" || value.length < 8) {
+            throw new BadRequestError("La contraseña debe tener al menos 8 caracteres");
+        }
+        if (value.length > 72) {
+            throw new BadRequestError("La contraseña no puede superar 72 caracteres");
+        }
+        return value;
     }
 
     private signToken(payload: Record<string, string>): string {

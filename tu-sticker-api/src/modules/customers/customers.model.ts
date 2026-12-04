@@ -12,6 +12,11 @@ export interface CustomerAddress {
     updatedAt?: Date;
 }
 
+export interface CustomerBilling {
+    /** Plazo de pago en días que se propone al facturarle. 0 o ausente = contado. */
+    paymentTermDays?: number;
+}
+
 export interface Customer {
     _id?: ObjectId;
     userId?: ObjectId;
@@ -21,6 +26,7 @@ export interface Customer {
     email: string;
     phone?: string;
     addresses: CustomerAddress[];
+    billing?: CustomerBilling;
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -33,6 +39,7 @@ export interface CustomerCreateInput {
     email?: string;
     phone?: string;
     addresses?: CustomerAddress[];
+    billing?: { paymentTermDays?: unknown };
     isActive?: boolean;
 }
 

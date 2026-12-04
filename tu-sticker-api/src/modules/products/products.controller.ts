@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { PRODUCT_UPLOAD_PATH, toPublicImageUrl } from "./product-image-url";
 import { ProductsService } from "./products.service";
 import { AuthRequest } from "../../shared/middlewares/auth.middleware";
 import { UnauthorizedError } from "../../shared/errors/AppError";
@@ -63,9 +64,8 @@ export class ProductsController {
             throw error;
         }
 
-        const origin = `${req.protocol}://${req.get("host")}`;
         res.status(201).json({
-            images: files.map((file) => `${origin}/uploads/products/${file.filename}`),
+            images: files.map((file) => toPublicImageUrl(`${PRODUCT_UPLOAD_PATH}${file.filename}`)),
         });
     };
 

@@ -5,6 +5,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from "../../shared/err
 import { CartRepository } from "../cart/cart.repository";
 import { Customer, CustomerAddress } from "../customers/customers.model";
 import { CustomersRepository } from "../customers/customers.repository";
+import { syncInvoiceWithOrderSafely } from "../finance/invoices/invoices.service";
 import { InventoryRepository } from "../inventory/inventory.repository";
 import { Product } from "../products/products.model";
 import { ProductsRepository } from "../products/products.repository";
@@ -207,6 +208,7 @@ export class OrdersService {
         if (!updated) {
             throw new NotFoundError("Pedido no encontrado");
         }
+        await syncInvoiceWithOrderSafely(updated);
         return updated;
     }
 
@@ -295,6 +297,7 @@ export class OrdersService {
             if (!savedOrder) {
                 throw new BadRequestError("El pedido cambió durante la edición; recarga e inténtalo nuevamente");
             }
+            await syncInvoiceWithOrderSafely(savedOrder);
             return savedOrder;
         } catch (error: unknown) {
             await this.rollbackStock(stockChanges, actorObjectId, order.orderNumber);
@@ -355,6 +358,7 @@ export class OrdersService {
             if (!updated) {
                 throw new NotFoundError("Pedido no encontrado");
             }
+            await syncInvoiceWithOrderSafely(updated);
             return updated;
         } catch (error: unknown) {
             await this.rollbackStock(stockChanges, order.userId, order.orderNumber);

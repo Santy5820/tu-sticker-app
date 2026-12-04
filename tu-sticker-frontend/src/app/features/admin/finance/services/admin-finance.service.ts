@@ -10,7 +10,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class AdminFinanceService {
-    private readonly apiUrl = `${environment.apiUrl}/finance`;
+    private readonly apiUrl = `${environment.apiUrl}/finance/movements`;
 
     constructor(private readonly http: HttpClient) { }
 

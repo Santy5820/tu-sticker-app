@@ -4,6 +4,7 @@ import { env } from "../../config/env";
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from "../../shared/errors/AppError";
 import { Order } from "../orders/orders.model";
 import { OrdersRepository } from "../orders/orders.repository";
+import { syncInvoiceWithOrderSafely } from "../finance/invoices/invoices.service";
 import {
     Payment,
     PaymentStatus,
@@ -160,11 +161,12 @@ export class PaymentsService {
                 status === "APPROVED" && order.status === "PENDING_PAYMENT"
                     ? "CONFIRMED"
                     : order.status;
-            await this.ordersRepository.updateStatus(
+            const updatedOrder = await this.ordersRepository.updateStatus(
                 order._id as ObjectId,
                 nextOrderStatus,
                 nextPaymentStatus
             );
+            await syncInvoiceWithOrderSafely(updatedOrder);
         }
 
         return { processed: true };

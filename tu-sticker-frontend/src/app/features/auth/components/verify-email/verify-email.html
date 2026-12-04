@@ -1,0 +1,24 @@
+    <section class="auth-shell">
+      <form class="auth-card" [formGroup]="form" (ngSubmit)="submit()" *ngIf="token; else missingToken">
+        <h2>Activa tu cuenta</h2>
+        <p>Confirma la contraseña que elegiste al registrarte para terminar la verificación.</p>
+
+        <label>
+          Contraseña
+          <input type="password" formControlName="password" placeholder="••••••••" autocomplete="current-password" />
+        </label>
+
+        <button type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Verificando…' : 'Verificar y entrar' }}</button>
+
+        <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+        <p class="muted">¿El enlace venció? <a routerLink="/register">Regístrate de nuevo</a></p>
+      </form>
+
+      <ng-template #missingToken>
+        <div class="auth-card">
+          <h2>Enlace incompleto</h2>
+          <p>El enlace de verificación no es válido. Ábrelo directamente desde el correo que te enviamos.</p>
+          <p class="muted"><a routerLink="/register">Volver al registro</a></p>
+        </div>
+      </ng-template>
+    </section>

@@ -1,1 +1,22 @@
 /* You can add global styles to this file, and also import other style files */
+
+/* Impresión de documentos: al imprimir con body.printing-document solo se muestra .printable-document. */
+@media print {
+  body.printing-document * {
+    visibility: hidden;
+  }
+
+  body.printing-document .printable-document,
+  body.printing-document .printable-document * {
+    visibility: visible;
+  }
+
+  body.printing-document .printable-document {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}

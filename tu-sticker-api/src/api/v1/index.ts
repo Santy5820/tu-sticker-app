@@ -10,6 +10,7 @@ import inventoryRoutes from "../../modules/inventory/inventory.routes";
 import ordersRoutes from "../../modules/orders/orders.routes";
 import productionRoutes from "../../modules/production/production.routes";
 import paymentsRoutes from "../../modules/payments/payments.routes";
+import financeRoutes from "../../modules/finance/finance.routes";
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use("/inventory", inventoryRoutes);
 router.use("/orders", ordersRoutes);
 router.use("/production", productionRoutes);
 router.use("/payments", paymentsRoutes);
+router.use("/finance", financeRoutes);
 
 export default router;

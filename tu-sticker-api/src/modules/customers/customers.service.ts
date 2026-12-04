@@ -1,4 +1,4 @@
-import { ObjectId } from "mongodb";
+import { ClientSession, ObjectId } from "mongodb";
 import { Customer, CustomerCreateInput, CustomerUpdateInput } from "./customers.model";
 import { CustomersRepository } from "./customers.repository";
 import { BadRequestError, NotFoundError } from "../../shared/errors/AppError";
@@ -35,6 +35,7 @@ export class CustomersService {
             email,
             phone,
             addresses,
+            billing: data.billing === undefined ? undefined : this.normalizeBilling(data.billing),
             isActive: data.isActive ?? true,
             createdAt: now,
             updatedAt: now,
@@ -65,6 +66,49 @@ export class CustomersService {
         return customer;
     }
 
+    /**
+     * Resuelve el cliente de un usuario que acaba de verificar su correo.
+     * Si existe un cliente activo con ese correo y sin cuenta, se vincula;
+     * de lo contrario se crea uno nuevo. Solo debe llamarse con correos verificados.
+     */
+    async linkOrCreateForVerifiedUser(
+        input: { userId: ObjectId; name: string; email: string; phone?: string; address?: Record<string, unknown> },
+        session?: ClientSession
+    ): Promise<ObjectId> {
+        const email = this.requireEmail(input.email);
+
+        const existing = await this.customersRepository.findLinkableByEmail(email, session);
+        if (existing?._id && await this.customersRepository.linkUserIfUnlinked(existing._id, input.userId, session)) {
+            return existing._id;
+        }
+
+        const name = this.requireString(input.name, "name");
+        const [firstName, ...rest] = name.split(/\s+/);
+        const lastName = rest.join(" ");
+        const now = new Date();
+        const created = await this.customersRepository.create({
+            userId: input.userId,
+            firstName,
+            lastName,
+            fullName: name,
+            email,
+            phone: this.normalizeOptionalString(input.phone, "phone"),
+            addresses: input.address ? this.normalizeAddresses([{ isDefault: true, ...input.address }]) : [],
+            isActive: true,
+            createdAt: now,
+            updatedAt: now,
+        }, session);
+        return created._id as ObjectId;
+    }
+
+    /** Valida los datos de cliente enviados en el registro público, antes de guardarlos como pendientes. */
+    validateRegistrationData(data: { phone?: unknown; address?: unknown }): void {
+        this.normalizeOptionalString(data.phone, "phone");
+        if (data.address !== undefined && data.address !== null) {
+            this.normalizeAddresses([data.address]);
+        }
+    }
+
     async update(id: string, data: CustomerUpdateInput): Promise<Customer> {
         const objectId = this.toObjectId(id);
         const changes: Partial<Customer> = {};
@@ -87,6 +131,11 @@ export class CustomersService {
         }
         if (data.addresses !== undefined) {
             changes.addresses = this.normalizeAddresses(data.addresses);
+        }
+        if (data.billing !== undefined) {
+            const billing = this.normalizeBilling(data.billing);
+            // Se actualiza campo a campo para no borrar otros datos de facturación futuros.
+            Object.assign(changes, { "billing.paymentTermDays": billing.paymentTermDays ?? 0 });
         }
         if (data.isActive !== undefined) {
             if (typeof data.isActive !== "boolean") {
@@ -131,6 +180,20 @@ export class CustomersService {
         if (!deleted) {
             throw new NotFoundError("Cliente no encontrado");
         }
+    }
+
+    private normalizeBilling(value: unknown): NonNullable<Customer["billing"]> {
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+            throw new BadRequestError("El campo 'billing' debe ser un objeto");
+        }
+        const { paymentTermDays } = value as { paymentTermDays?: unknown };
+        if (paymentTermDays === undefined || paymentTermDays === null) {
+            return {};
+        }
+        if (typeof paymentTermDays !== "number" || !Number.isInteger(paymentTermDays) || paymentTermDays < 0 || paymentTermDays > 180) {
+            throw new BadRequestError("El campo 'billing.paymentTermDays' debe ser un entero entre 0 (contado) y 180");
+        }
+        return { paymentTermDays };
     }
 
     private normalizeAddresses(addresses: unknown): Customer["addresses"] {

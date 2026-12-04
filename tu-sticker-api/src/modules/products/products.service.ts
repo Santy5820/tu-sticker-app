@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { Product, ProductCreateInput, ProductCustomization, ProductCustomizationInputType, ProductUpdateInput } from "./products.model";
 import { ProductsRepository } from "./products.repository";
+import { toStoredImagePath, withPublicImages } from "./product-image-url";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../shared/errors/AppError";
 import { CategoriesRepository } from "../categories/categories.repository";
 import type { UserRole } from "../auth/auth.model";
@@ -17,7 +18,7 @@ export class ProductsService {
         if (data.stock !== undefined) {
             throw new BadRequestError("El stock debe registrarse mediante el módulo de inventario");
         }
-        const images = data.images === undefined ? [] : this.requireStringArray(data.images, "images");
+        const images = data.images === undefined ? [] : this.requireStringArray(data.images, "images").map(toStoredImagePath);
         if (data.isCustomizable !== undefined && typeof data.isCustomizable !== "boolean") {
             throw new BadRequestError("El campo 'isCustomizable' debe ser booleano");
         }
@@ -45,7 +46,7 @@ export class ProductsService {
 
         const now = new Date();
 
-        return this.productsRepository.create({
+        const created = await this.productsRepository.create({
             name,
             slug,
             description,
@@ -63,10 +64,11 @@ export class ProductsService {
             createdAt: now,
             updatedAt: now,
         });
+        return withPublicImages(created);
     }
 
     async findAll(): Promise<Product[]> {
-        return this.productsRepository.findAll();
+        return (await this.productsRepository.findAll()).map(withPublicImages);
     }
 
     async findById(id: string): Promise<Product> {
@@ -76,7 +78,7 @@ export class ProductsService {
         if (!product) {
             throw new NotFoundError("Producto no encontrado");
         }
-        return product;
+        return withPublicImages(product);
     }
 
     async findBySlug(slug: string): Promise<Product> {
@@ -85,12 +87,12 @@ export class ProductsService {
         if (!product) {
             throw new NotFoundError("Producto no encontrado");
         }
-        return product;
+        return withPublicImages(product);
     }
 
     async findByCategory(category: string): Promise<Product[]> {
         const normalizedCategory = this.createSlug(this.requireString(category, "category"));
-        return this.productsRepository.findByCategory(normalizedCategory);
+        return (await this.productsRepository.findByCategory(normalizedCategory)).map(withPublicImages);
     }
 
     async update(id: string, data: ProductUpdateInput, actorRole: UserRole): Promise<Product> {
@@ -133,7 +135,7 @@ export class ProductsService {
         }
 
         if (data.images !== undefined) {
-            changes.images = this.requireStringArray(data.images, "images");
+            changes.images = this.requireStringArray(data.images, "images").map(toStoredImagePath);
         }
 
         if (data.isActive !== undefined) {
@@ -194,7 +196,7 @@ export class ProductsService {
         if (!updatedProduct) {
             throw new NotFoundError("Producto no encontrado");
         }
-        return updatedProduct;
+        return withPublicImages(updatedProduct);
     }
 
     async delete(id: string): Promise<void> {

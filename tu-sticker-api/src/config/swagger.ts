@@ -11,6 +11,8 @@ const paymentStatuses = ["PENDING", "APPROVED", "DECLINED", "VOIDED", "ERROR"] a
 const orderPaymentStatuses = ["PENDING", "PAID", "CANCELLED"] as const;
 const orderPaymentMethods = ["WOMPI", "WHATSAPP_DEPOSIT"] as const;
 const inventoryMovementTypes = ["IN", "OUT", "ADJUSTMENT"] as const;
+const financialMovementTypes = ["INCOME", "EXPENSE"] as const;
+const financialMovementStatuses = ["ACTIVE", "VOIDED"] as const;
 const productionStatuses = [
     "PENDING",
     "DESIGN",
@@ -87,6 +89,8 @@ export const swaggerSpec = swaggerJsdoc({
             { name: "Orders", description: "Pedidos y flujo de compra" },
             { name: "Payments", description: "Checkout y webhooks de Wompi" },
             { name: "Production", description: "Trabajos y cola de producción" },
+            { name: "Finance", description: "Movimientos de caja (ingresos y egresos)" },
+            { name: "Invoices", description: "Documentos internos de venta (no son facturas electrónicas DIAN)" },
             { name: "Demo", description: "Módulo demo CRUD" },
         ],
         components: {
@@ -117,12 +121,11 @@ export const swaggerSpec = swaggerJsdoc({
                         email: { type: "string", format: "email" },
                         password: { type: "string", format: "password", description: "Se envía en texto plano en la solicitud y se almacena como hash en el backend" },
                         role: { type: "string", enum: userRoles, default: "CUSTOMER" },
-                        customerId: { type: "string", description: "ObjectId del cliente asociado; obligatorio para CUSTOMER" },
                         phone: { type: "string" },
                         address: {
                             type: "object",
                             additionalProperties: true,
-                            description: "Dirección opcional para crear el cliente asociado",
+                            description: "Dirección opcional para el cliente que se creará al verificar el correo",
                         },
                     },
                     example: {
@@ -456,6 +459,121 @@ export const swaggerSpec = swaggerJsdoc({
                         quantity: { type: "number", minimum: 1 },
                         reason: { type: "string" },
                         reference: { type: "string" },
+                    },
+                },
+                SalesInvoice: {
+                    type: "object",
+                    description: "Documento interno de venta. No es una factura electrónica. Montos enteros en COP, sin impuestos.",
+                    properties: {
+                        _id: { type: "string" },
+                        number: { type: "string", example: "DV-000001", description: "Se asigna al emitir" },
+                        status: { type: "string", enum: ["DRAFT", "ISSUED", "VOIDED"] },
+                        paymentStatus: { type: "string", enum: ["UNPAID", "PARTIAL", "PAID"] },
+                        customerId: { type: "string" },
+                        customerSnapshot: {
+                            type: "object",
+                            properties: {
+                                displayName: { type: "string" },
+                                email: { type: "string" },
+                                phone: { type: "string" },
+                                address: { type: "object", additionalProperties: true },
+                            },
+                        },
+                        source: {
+                            type: "object",
+                            properties: {
+                                type: { type: "string", enum: ["ORDER", "MANUAL"] },
+                                orderId: { type: "string" },
+                                orderNumber: { type: "string" },
+                            },
+                        },
+                        issueDate: { type: "string", format: "date-time" },
+                        dueDate: { type: "string", format: "date-time" },
+                        paymentTermDays: { type: "integer", description: "0 = contado" },
+                        lines: { type: "array", items: { $ref: "#/components/schemas/InvoiceLine" } },
+                        totals: {
+                            type: "object",
+                            properties: { subtotal: { type: "integer" }, discountTotal: { type: "integer" }, total: { type: "integer" } },
+                        },
+                        paidAmount: { type: "integer" },
+                        balance: { type: "integer", description: "Calculado: total - pagado (solo emitidas)" },
+                        isOverdue: { type: "boolean", description: "Calculado con la fecha de vencimiento (hora Colombia)" },
+                        notes: { type: "string" },
+                        manuallyEdited: { type: "boolean" },
+                        voidReason: { type: "string" },
+                        createdAt: { type: "string", format: "date-time" },
+                        updatedAt: { type: "string", format: "date-time" },
+                    },
+                },
+                InvoiceLine: {
+                    type: "object",
+                    required: ["description", "quantity", "unitPrice"],
+                    properties: {
+                        productId: { type: "string" },
+                        description: { type: "string", maxLength: 300 },
+                        quantity: { type: "integer", minimum: 1 },
+                        unitPrice: { type: "integer", minimum: 0 },
+                        discount: { type: "integer", minimum: 0, default: 0 },
+                        total: { type: "integer", readOnly: true },
+                    },
+                },
+                InvoiceDraftRequest: {
+                    type: "object",
+                    properties: {
+                        customerId: { type: "string", description: "Obligatorio al crear manualmente" },
+                        lines: { type: "array", items: { $ref: "#/components/schemas/InvoiceLine" } },
+                        notes: { type: "string", maxLength: 1000 },
+                        paymentTermDays: { type: "integer", minimum: 0, maximum: 180, description: "Por defecto, el plazo del cliente o contado (0)" },
+                    },
+                },
+                FinancialMovement: {
+                    type: "object",
+                    required: [
+                        "_id", "type", "amount", "transactionDate", "category", "description",
+                        "status", "createdBy", "updatedBy", "createdAt", "updatedAt",
+                    ],
+                    properties: {
+                        _id: { type: "string", description: "ObjectId de MongoDB" },
+                        type: { type: "string", enum: financialMovementTypes },
+                        amount: { type: "integer", minimum: 1, description: "Monto entero expresado en COP" },
+                        transactionDate: { type: "string", format: "date-time" },
+                        category: { type: "string" },
+                        description: { type: "string" },
+                        paymentMethod: { type: "string" },
+                        paymentReference: { type: "string" },
+                        status: { type: "string", enum: financialMovementStatuses },
+                        createdBy: { type: "string" },
+                        updatedBy: { type: "string" },
+                        voidedBy: { type: "string" },
+                        voidedAt: { type: "string", format: "date-time" },
+                        createdAt: { type: "string", format: "date-time" },
+                        updatedAt: { type: "string", format: "date-time" },
+                    },
+                },
+                FinancialMovementRequest: {
+                    type: "object",
+                    required: ["type", "amount", "transactionDate", "category", "description"],
+                    properties: {
+                        type: { type: "string", enum: financialMovementTypes },
+                        amount: { type: "integer", minimum: 1, description: "Monto entero expresado en COP" },
+                        transactionDate: { type: "string", format: "date-time" },
+                        category: { type: "string", maxLength: 100 },
+                        description: { type: "string", maxLength: 1000 },
+                        paymentMethod: { type: "string", maxLength: 100 },
+                        paymentReference: { type: "string", maxLength: 150 },
+                    },
+                },
+                FinancialMovementUpdateRequest: {
+                    type: "object",
+                    minProperties: 1,
+                    properties: {
+                        type: { type: "string", enum: financialMovementTypes },
+                        amount: { type: "integer", minimum: 1, description: "Monto entero expresado en COP" },
+                        transactionDate: { type: "string", format: "date-time" },
+                        category: { type: "string", maxLength: 100 },
+                        description: { type: "string", maxLength: 1000 },
+                        paymentMethod: { type: "string", maxLength: 100 },
+                        paymentReference: { type: "string", maxLength: 150 },
                     },
                 },
                 InventoryItem: {
@@ -802,8 +920,8 @@ export const swaggerSpec = swaggerJsdoc({
             "/api/v1/auth/register": {
                 post: {
                     tags: ["Authentication"],
-                    summary: "Registrar un usuario público",
-                    description: "Crea un usuario con rol CUSTOMER o un usuario administrativo si el contexto lo permite. El registro público solo acepta CUSTOMER.",
+                    summary: "Registrar un usuario público (pendiente de verificación)",
+                    description: "Guarda un registro pendiente y envía un enlace de verificación al correo. El usuario y su cliente se crean al confirmar el enlace con POST /auth/verify-email. Solo acepta rol CUSTOMER. Máximo un correo por minuto y 5 por registro pendiente.",
                     requestBody: {
                         required: true,
                         content: {
@@ -813,8 +931,47 @@ export const swaggerSpec = swaggerJsdoc({
                         },
                     },
                     responses: {
-                        "201": {
-                            description: "Usuario creado correctamente",
+                        "202": {
+                            description: "Registro pendiente; se envió el correo de verificación",
+                            content: {
+                                "application/json": {
+                                    schema: {
+                                        type: "object",
+                                        properties: { message: { type: "string" }, email: { type: "string", format: "email" } },
+                                    },
+                                },
+                            },
+                        },
+                        "400": errorResponse,
+                        "403": errorResponse,
+                        "502": errorResponse,
+                        "503": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/auth/verify-email": {
+                post: {
+                    tags: ["Authentication"],
+                    summary: "Verificar el correo y activar la cuenta",
+                    description: "Recibe el token del enlace y la contraseña usada en el registro. Crea el usuario, lo vincula a un cliente activo sin cuenta con el mismo correo (o crea uno nuevo) y devuelve la sesión.",
+                    requestBody: {
+                        required: true,
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "object",
+                                    required: ["token", "password"],
+                                    properties: {
+                                        token: { type: "string" },
+                                        password: { type: "string", format: "password" },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    responses: {
+                        "200": {
+                            description: "Cuenta verificada y sesión iniciada",
                             content: {
                                 "application/json": {
                                     schema: { $ref: "#/components/schemas/AuthResponse" },
@@ -822,8 +979,38 @@ export const swaggerSpec = swaggerJsdoc({
                             },
                         },
                         "400": errorResponse,
-                        "403": errorResponse,
                         "500": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/auth/resend-verification": {
+                post: {
+                    tags: ["Authentication"],
+                    summary: "Reenviar el correo de verificación",
+                    description: "Siempre responde el mismo mensaje para no revelar qué correos tienen registros pendientes.",
+                    requestBody: {
+                        required: true,
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "object",
+                                    required: ["email"],
+                                    properties: { email: { type: "string", format: "email" } },
+                                },
+                            },
+                        },
+                    },
+                    responses: {
+                        "200": {
+                            description: "Solicitud procesada",
+                            content: {
+                                "application/json": {
+                                    schema: { type: "object", properties: { message: { type: "string" } } },
+                                },
+                            },
+                        },
+                        "400": errorResponse,
+                        "502": errorResponse,
                     },
                 },
             },
@@ -1833,6 +2020,200 @@ export const swaggerSpec = swaggerJsdoc({
                         "403": errorResponse,
                         "404": errorResponse,
                         "500": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/finance/movements": {
+                get: {
+                    tags: ["Finance"],
+                    summary: "Listar movimientos financieros",
+                    security: [{ bearerAuth: [] }],
+                    description: "Requiere JWT con rol ADMIN. Los movimientos activos y anulados se incluyen por defecto.",
+                    parameters: [
+                        { in: "query", name: "type", schema: { type: "string", enum: financialMovementTypes } },
+                        { in: "query", name: "status", schema: { type: "string", enum: financialMovementStatuses } },
+                        { in: "query", name: "category", schema: { type: "string" } },
+                        { in: "query", name: "from", schema: { type: "string", format: "date-time" } },
+                        { in: "query", name: "to", schema: { type: "string", format: "date-time" } },
+                    ],
+                    responses: {
+                        "200": { description: "Movimientos financieros", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/FinancialMovement" } } } } },
+                        "400": errorResponse,
+                        "401": errorResponse,
+                        "403": errorResponse,
+                        "500": errorResponse,
+                    },
+                },
+                post: {
+                    tags: ["Finance"],
+                    summary: "Registrar ingreso o egreso",
+                    security: [{ bearerAuth: [] }],
+                    description: "Requiere JWT con rol ADMIN. El usuario autenticado queda registrado como creador.",
+                    requestBody: {
+                        required: true,
+                        content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialMovementRequest" } } },
+                    },
+                    responses: {
+                        "201": { description: "Movimiento financiero registrado", content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialMovement" } } } },
+                        "400": errorResponse,
+                        "401": errorResponse,
+                        "403": errorResponse,
+                        "500": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/finance/movements/{id}": {
+                get: {
+                    tags: ["Finance"],
+                    summary: "Consultar movimiento financiero",
+                    security: [{ bearerAuth: [] }],
+                    description: "Requiere JWT con rol ADMIN.",
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string" }, description: "ObjectId de MongoDB" }],
+                    responses: {
+                        "200": { description: "Movimiento financiero", content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialMovement" } } } },
+                        "401": errorResponse,
+                        "403": errorResponse,
+                        "404": errorResponse,
+                        "500": errorResponse,
+                    },
+                },
+                patch: {
+                    tags: ["Finance"],
+                    summary: "Actualizar movimiento financiero",
+                    security: [{ bearerAuth: [] }],
+                    description: "Requiere JWT con rol ADMIN. Los movimientos anulados no pueden editarse.",
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string" }, description: "ObjectId de MongoDB" }],
+                    requestBody: {
+                        required: true,
+                        content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialMovementUpdateRequest" } } },
+                    },
+                    responses: {
+                        "200": { description: "Movimiento actualizado", content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialMovement" } } } },
+                        "400": errorResponse,
+                        "401": errorResponse,
+                        "403": errorResponse,
+                        "404": errorResponse,
+                        "500": errorResponse,
+                    },
+                },
+                delete: {
+                    tags: ["Finance"],
+                    summary: "Anular movimiento financiero",
+                    security: [{ bearerAuth: [] }],
+                    description: "Requiere JWT con rol ADMIN. La operación es lógica: conserva el movimiento y registra quién y cuándo lo anuló.",
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string" }, description: "ObjectId de MongoDB" }],
+                    responses: {
+                        "204": { description: "Movimiento anulado" },
+                        "401": errorResponse,
+                        "403": errorResponse,
+                        "404": errorResponse,
+                        "500": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/finance/invoices": {
+                get: {
+                    tags: ["Invoices"],
+                    summary: "Listar facturas",
+                    security: [{ bearerAuth: [] }],
+                    description: "Roles ADMIN y SALES. Paginado.",
+                    parameters: [
+                        { in: "query", name: "status", schema: { type: "string", enum: ["DRAFT", "ISSUED", "VOIDED"] } },
+                        { in: "query", name: "paymentStatus", schema: { type: "string", enum: ["UNPAID", "PARTIAL", "PAID"] } },
+                        { in: "query", name: "customerId", schema: { type: "string" } },
+                        { in: "query", name: "orderId", schema: { type: "string" } },
+                        { in: "query", name: "from", schema: { type: "string", format: "date-time" } },
+                        { in: "query", name: "to", schema: { type: "string", format: "date-time" } },
+                        { in: "query", name: "search", schema: { type: "string" }, description: "Número, cliente, correo o número de pedido" },
+                        { in: "query", name: "overdue", schema: { type: "boolean" } },
+                        { in: "query", name: "page", schema: { type: "integer", default: 1 } },
+                        { in: "query", name: "limit", schema: { type: "integer", default: 50, maximum: 200 } },
+                    ],
+                    responses: {
+                        "200": {
+                            description: "Página de facturas",
+                            content: { "application/json": { schema: { type: "object", properties: {
+                                items: { type: "array", items: { $ref: "#/components/schemas/SalesInvoice" } },
+                                total: { type: "integer" }, page: { type: "integer" }, limit: { type: "integer" },
+                            } } } },
+                        },
+                        "400": errorResponse, "401": errorResponse, "403": errorResponse,
+                    },
+                },
+                post: {
+                    tags: ["Invoices"],
+                    summary: "Crear borrador manual",
+                    security: [{ bearerAuth: [] }],
+                    requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/InvoiceDraftRequest" } } } },
+                    responses: {
+                        "201": { description: "Borrador creado", content: { "application/json": { schema: { $ref: "#/components/schemas/SalesInvoice" } } } },
+                        "400": errorResponse, "401": errorResponse, "403": errorResponse, "404": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/finance/invoices/from-order/{orderId}": {
+                post: {
+                    tags: ["Invoices"],
+                    summary: "Obtener o crear el borrador de un pedido",
+                    security: [{ bearerAuth: [] }],
+                    description: "Si el pedido ya tiene factura activa la devuelve (200); si no, crea el borrador (201). Los pedidos confirmados generan su borrador automáticamente.",
+                    parameters: [{ in: "path", name: "orderId", required: true, schema: { type: "string" } }],
+                    responses: {
+                        "200": { description: "Factura existente", content: { "application/json": { schema: { $ref: "#/components/schemas/SalesInvoice" } } } },
+                        "201": { description: "Borrador creado", content: { "application/json": { schema: { $ref: "#/components/schemas/SalesInvoice" } } } },
+                        "400": errorResponse, "404": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/finance/invoices/{id}": {
+                get: {
+                    tags: ["Invoices"],
+                    summary: "Consultar factura",
+                    security: [{ bearerAuth: [] }],
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string" } }],
+                    responses: {
+                        "200": { description: "Factura", content: { "application/json": { schema: { $ref: "#/components/schemas/SalesInvoice" } } } },
+                        "404": errorResponse,
+                    },
+                },
+                patch: {
+                    tags: ["Invoices"],
+                    summary: "Editar borrador",
+                    security: [{ bearerAuth: [] }],
+                    description: "Solo borradores. Un borrador editado deja de sincronizarse con su pedido.",
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string" } }],
+                    requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/InvoiceDraftRequest" } } } },
+                    responses: {
+                        "200": { description: "Borrador actualizado", content: { "application/json": { schema: { $ref: "#/components/schemas/SalesInvoice" } } } },
+                        "400": errorResponse, "404": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/finance/invoices/{id}/issue": {
+                post: {
+                    tags: ["Invoices"],
+                    summary: "Emitir factura",
+                    security: [{ bearerAuth: [] }],
+                    description: "Solo ADMIN. Asigna el consecutivo DV-######, congela los datos del cliente y calcula el vencimiento.",
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string" } }],
+                    requestBody: { content: { "application/json": { schema: { type: "object", properties: { issueDate: { type: "string", format: "date-time" } } } } } },
+                    responses: {
+                        "200": { description: "Factura emitida", content: { "application/json": { schema: { $ref: "#/components/schemas/SalesInvoice" } } } },
+                        "400": errorResponse, "403": errorResponse, "404": errorResponse,
+                    },
+                },
+            },
+            "/api/v1/finance/invoices/{id}/void": {
+                post: {
+                    tags: ["Invoices"],
+                    summary: "Anular factura o descartar borrador",
+                    security: [{ bearerAuth: [] }],
+                    description: "Solo ADMIN. Requiere motivo. No se permite si tiene pagos aplicados. El número no se reutiliza.",
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string" } }],
+                    requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["reason"], properties: { reason: { type: "string", maxLength: 500 } } } } } },
+                    responses: {
+                        "200": { description: "Factura anulada", content: { "application/json": { schema: { $ref: "#/components/schemas/SalesInvoice" } } } },
+                        "400": errorResponse, "403": errorResponse, "404": errorResponse,
                     },
                 },
             },

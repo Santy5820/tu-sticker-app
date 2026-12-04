@@ -1,0 +1,163 @@
+<section class="page">
+  <header class="page-heading">
+    <div>
+      <a routerLink="/admin/invoices" class="back-link">← Volver a facturas</a>
+      <h1>{{ isNew ? 'Nueva factura manual' : (invoice?.number || 'Borrador de factura') }}</h1>
+      <p class="subtitle" *ngIf="invoice">
+        <span class="status-badge" [ngClass]="'status-' + invoice.status.toLowerCase()">{{ statusLabels[invoice.status] }}</span>
+        <ng-container *ngIf="invoice.source.type === 'ORDER'">
+          · Pedido <a [routerLink]="['/admin/orders', invoice.source.orderId]">{{ invoice.source.orderNumber }}</a>
+        </ng-container>
+        <ng-container *ngIf="invoice.source.type === 'MANUAL'"> · Venta manual</ng-container>
+      </p>
+    </div>
+    <div class="header-actions" *ngIf="invoice">
+      <button type="button" class="secondary-button" (click)="print()">Imprimir</button>
+      <button *ngIf="invoice.status === 'DRAFT'" type="button" class="primary-button" [disabled]="saving" (click)="issue()">Emitir</button>
+      <button *ngIf="invoice.status === 'DRAFT'" type="button" class="danger-button" [disabled]="saving" (click)="voidInvoice()">Descartar</button>
+      <button *ngIf="invoice.status === 'ISSUED' && invoice.paidAmount === 0" type="button" class="danger-button"
+        [disabled]="saving" (click)="voidInvoice()">Anular</button>
+    </div>
+  </header>
+
+  <p *ngIf="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="successMessage" class="success" role="status">{{ successMessage }}</p>
+  <p *ngIf="loading" class="empty-state">Cargando…</p>
+
+  <!-- Editor: creación manual y borradores -->
+  <form *ngIf="!loading && isDraft" class="panel editor" (ngSubmit)="save()">
+    <p *ngIf="invoice?.source?.type === 'ORDER' && !invoice?.manuallyEdited" class="hint">
+      Este borrador se mantiene sincronizado con el pedido. Si lo editas, dejará de actualizarse automáticamente.
+    </p>
+
+    <div class="editor-grid">
+      <label>
+        Cliente
+        <select name="customerId" [(ngModel)]="customerId" [disabled]="!canEditCustomer" (ngModelChange)="markDirty()" required>
+          <option value="" disabled>Selecciona un cliente</option>
+          <option *ngIf="invoice && !canEditCustomer" [value]="invoice.customerId">{{ invoice.customerSnapshot.displayName }}</option>
+          <option *ngFor="let customer of customers" [value]="customer._id">
+            {{ customer.firstName }} {{ customer.lastName }} · {{ customer.email }}
+          </option>
+        </select>
+      </label>
+      <label>
+        Forma de pago
+        <select name="paymentTermDays" [(ngModel)]="paymentTermDays" (ngModelChange)="markDirty()">
+          <option *ngFor="let days of termOptions" [ngValue]="days">{{ termLabel(days) }}</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="table-scroll">
+      <table class="lines-table">
+        <thead>
+          <tr>
+            <th>Descripción</th>
+            <th class="number-column">Cantidad</th>
+            <th class="number-column">Valor unitario</th>
+            <th class="number-column">Descuento</th>
+            <th class="amount-column">Total</th>
+            <th><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let line of lines; let index = index">
+            <td><input [name]="'description' + index" [(ngModel)]="line.description" (ngModelChange)="markDirty()" maxlength="300" required /></td>
+            <td><input type="number" min="1" step="1" [name]="'quantity' + index" [(ngModel)]="line.quantity" (ngModelChange)="markDirty()" /></td>
+            <td><input type="number" min="0" step="1" [name]="'unitPrice' + index" [(ngModel)]="line.unitPrice" (ngModelChange)="markDirty()" /></td>
+            <td><input type="number" min="0" step="1" [name]="'discount' + index" [(ngModel)]="line.discount" (ngModelChange)="markDirty()" /></td>
+            <td class="amount-column">{{ lineTotal(line) | currency:'COP':'symbol-narrow':'1.0-0' }}</td>
+            <td class="actions">
+              <button type="button" class="text-button" (click)="removeLine(index)" [disabled]="lines.length === 1">Quitar</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <button type="button" class="secondary-button add-line" (click)="addLine()">+ Agregar línea</button>
+
+    <div class="editor-footer">
+      <label class="notes-field">
+        Observaciones
+        <textarea name="notes" rows="3" maxlength="1000" [(ngModel)]="notes" (ngModelChange)="markDirty()"></textarea>
+      </label>
+      <dl class="totals">
+        <div><dt>Subtotal</dt><dd>{{ subtotal | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+        <div><dt>Descuentos</dt><dd>−{{ discountTotal | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+        <div class="grand-total"><dt>Total</dt><dd>{{ total | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="primary-button" [disabled]="saving || (!isNew && !dirty)">
+        {{ saving ? 'Guardando…' : (isNew ? 'Crear borrador' : 'Guardar borrador') }}
+      </button>
+    </div>
+  </form>
+
+  <p *ngIf="invoice?.status === 'VOIDED'" class="voided-banner">
+    Anulada {{ invoice?.voidedAt | date:'medium' }} · Motivo: {{ invoice?.voidReason }}
+  </p>
+
+  <!-- Documento (vista previa en borrador, definitivo al emitir) -->
+  <article *ngIf="invoice && !loading" class="panel printable-document" [class.is-draft]="invoice.status === 'DRAFT'">
+    <header class="document-header">
+      <div>
+        <h2>{{ issuer.name }}</h2>
+        <p class="muted">Documento interno de venta</p>
+      </div>
+      <div class="document-number">
+        <strong>{{ invoice.number || 'BORRADOR' }}</strong>
+        <span *ngIf="invoice.issueDate">Emisión: {{ invoice.issueDate | date:'longDate' }}</span>
+        <span *ngIf="invoice.dueDate">Vencimiento: {{ invoice.dueDate | date:'longDate' }}</span>
+        <span>{{ termLabel(invoice.paymentTermDays) }}</span>
+      </div>
+    </header>
+
+    <section class="document-customer">
+      <h3>Cliente</h3>
+      <p><strong>{{ invoice.customerSnapshot.displayName }}</strong></p>
+      <p *ngIf="invoice.customerSnapshot.email">{{ invoice.customerSnapshot.email }}</p>
+      <p *ngIf="invoice.customerSnapshot.phone">{{ invoice.customerSnapshot.phone }}</p>
+      <p *ngIf="invoice.customerSnapshot.address as address">
+        {{ address.street }}, {{ address.city }}, {{ address.state }}, {{ address.country }}
+      </p>
+      <p *ngIf="invoice.source.orderNumber" class="muted">Pedido {{ invoice.source.orderNumber }}</p>
+    </section>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Descripción</th>
+          <th class="number-column">Cant.</th>
+          <th class="amount-column">Valor unit.</th>
+          <th class="amount-column">Desc.</th>
+          <th class="amount-column">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let line of invoice.lines">
+          <td>{{ line.description }}</td>
+          <td class="number-column">{{ line.quantity }}</td>
+          <td class="amount-column">{{ line.unitPrice | currency:'COP':'symbol-narrow':'1.0-0' }}</td>
+          <td class="amount-column">{{ line.discount ? (line.discount | currency:'COP':'symbol-narrow':'1.0-0') : '—' }}</td>
+          <td class="amount-column">{{ line.total | currency:'COP':'symbol-narrow':'1.0-0' }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <dl class="totals document-totals">
+      <div><dt>Subtotal</dt><dd>{{ invoice.totals.subtotal | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+      <div *ngIf="invoice.totals.discountTotal"><dt>Descuentos</dt><dd>−{{ invoice.totals.discountTotal | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+      <div class="grand-total"><dt>Total</dt><dd>{{ invoice.totals.total | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+      <ng-container *ngIf="invoice.status === 'ISSUED'">
+        <div><dt>Pagado</dt><dd>{{ invoice.paidAmount | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+        <div class="balance" [class.overdue]="invoice.isOverdue"><dt>Saldo</dt><dd>{{ invoice.balance | currency:'COP':'symbol-narrow':'1.0-0' }}</dd></div>
+      </ng-container>
+    </dl>
+
+    <p *ngIf="invoice.notes" class="document-notes">{{ invoice.notes }}</p>
+    <footer class="document-footer">{{ issuer.legalNotice }}</footer>
+  </article>
+</section>

@@ -1,0 +1,40 @@
+
+    <section class="auth-shell">
+      <div class="auth-card" *ngIf="pendingEmail; else registerForm">
+        <h2>Revisa tu correo</h2>
+        <p>{{ infoMessage }}</p>
+        <p>Enviamos el enlace a <strong>{{ pendingEmail }}</strong>. Al abrirlo te pediremos la contraseña que acabas de crear.</p>
+
+        <button type="button" (click)="resend()" [disabled]="resending">{{ resending ? 'Enviando…' : 'Reenviar correo' }}</button>
+
+        <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+        <p class="muted">¿Ya verificaste tu cuenta? <a routerLink="/login" [queryParams]="returnUrl !== '/shop' ? { returnUrl } : null">Inicia sesión</a></p>
+      </div>
+
+      <ng-template #registerForm>
+      <form class="auth-card" [formGroup]="form" (ngSubmit)="submit()">
+        <h2>Crear cuenta</h2>
+
+        <label>
+          Nombre completo
+          <input type="text" formControlName="name" placeholder="Ana Pérez" />
+        </label>
+
+        <label>
+          Correo electrónico
+          <input type="email" formControlName="email" placeholder="ana@example.com" />
+        </label>
+
+        <label>
+          Contraseña
+          <input type="password" formControlName="password" placeholder="Mínimo 8 caracteres" />
+        </label>
+
+        <button type="submit" [disabled]="form.invalid || loading">{{ loading ? 'Creando…' : 'Registrarme' }}</button>
+
+        <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+        <p class="muted">¿Ya tienes cuenta? <a routerLink="/login" [queryParams]="returnUrl !== '/shop' ? { returnUrl } : null">Inicia sesión</a></p>
+      </form>
+      </ng-template>
+    </section>
+  

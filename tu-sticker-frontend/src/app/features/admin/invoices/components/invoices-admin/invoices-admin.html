@@ -1,0 +1,130 @@
+<section class="page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Facturas</h1>
+      <p class="subtitle">Documentos internos de venta. Los pedidos confirmados generan su borrador automáticamente.</p>
+    </div>
+    <a class="primary-button" routerLink="/admin/invoices/new">Nueva factura manual</a>
+  </header>
+
+  <p *ngIf="loadError" class="error" role="alert">{{ loadError }}</p>
+
+  <section class="summary" aria-label="Resumen de la página actual">
+    <article class="summary-card income-card">
+      <span>Total emitido (página)</span>
+      <strong>{{ issuedTotal | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+    </article>
+    <article class="summary-card expense-card">
+      <span>Saldo por cobrar (página)</span>
+      <strong>{{ pendingBalance | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
+    </article>
+    <article class="summary-card balance-card">
+      <span>Borradores por revisar (página)</span>
+      <strong>{{ draftCount }}</strong>
+    </article>
+  </section>
+
+  <section class="panel" aria-label="Listado de facturas">
+    <div class="panel-heading">
+      <div>
+        <h2>Listado</h2>
+        <p>Busca por número, cliente, correo o pedido.</p>
+      </div>
+      <button type="button" class="secondary-button" [disabled]="loading" (click)="load()">
+        {{ loading ? 'Cargando…' : 'Actualizar' }}
+      </button>
+    </div>
+
+    <div class="filters invoice-filters">
+      <label class="search-field">
+        Buscar
+        <input type="search" [(ngModel)]="search" (ngModelChange)="onSearchChange()" placeholder="DV-000001, cliente o pedido" />
+      </label>
+      <label>
+        Estado
+        <select [(ngModel)]="status" (ngModelChange)="applyFilters()">
+          <option value="">Todos</option>
+          <option value="DRAFT">Borradores</option>
+          <option value="ISSUED">Emitidas</option>
+          <option value="VOIDED">Anuladas</option>
+        </select>
+      </label>
+      <label>
+        Pago
+        <select [(ngModel)]="paymentStatus" (ngModelChange)="applyFilters()">
+          <option value="">Todos</option>
+          <option value="UNPAID">Pendiente</option>
+          <option value="PARTIAL">Abonada</option>
+          <option value="PAID">Pagada</option>
+        </select>
+      </label>
+      <label class="checkbox-field">
+        <input type="checkbox" [(ngModel)]="overdue" (ngModelChange)="applyFilters()" />
+        Solo vencidas
+      </label>
+    </div>
+
+    <p *ngIf="loading" class="empty-state">Cargando facturas…</p>
+    <ng-container *ngIf="!loading">
+      <p *ngIf="!invoices.length && !loadError" class="empty-state">No hay facturas con estos filtros.</p>
+      <div *ngIf="invoices.length" class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Número</th>
+              <th>Cliente</th>
+              <th>Origen</th>
+              <th>Emisión / vence</th>
+              <th class="amount-column">Total</th>
+              <th class="amount-column">Saldo</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let invoice of invoices">
+              <td>
+                <a class="invoice-link" [routerLink]="['/admin/invoices', invoice._id]">
+                  {{ invoice.number || 'Borrador' }}
+                </a>
+              </td>
+              <td>
+                <strong>{{ invoice.customerSnapshot.displayName }}</strong>
+                <span class="reference">{{ invoice.customerSnapshot.email }}</span>
+              </td>
+              <td>{{ invoice.source.type === 'ORDER' ? invoice.source.orderNumber : 'Manual' }}</td>
+              <td>
+                <ng-container *ngIf="invoice.issueDate; else notIssued">
+                  {{ invoice.issueDate | date:'mediumDate' }}
+                  <span class="reference" [class.overdue]="invoice.isOverdue">
+                    {{ invoice.isOverdue ? 'Vencida ' : 'Vence ' }}{{ invoice.dueDate | date:'mediumDate' }}
+                  </span>
+                </ng-container>
+                <ng-template #notIssued>
+                  <span class="muted">{{ termLabel(invoice.paymentTermDays) }}</span>
+                </ng-template>
+              </td>
+              <td class="amount-column">{{ invoice.totals.total | currency:'COP':'symbol-narrow':'1.0-0' }}</td>
+              <td class="amount-column">
+                {{ invoice.status === 'ISSUED' ? (invoice.balance | currency:'COP':'symbol-narrow':'1.0-0') : '—' }}
+              </td>
+              <td>
+                <span class="status-badge" [ngClass]="'status-' + invoice.status.toLowerCase()">
+                  {{ statusLabels[invoice.status] }}
+                </span>
+                <span *ngIf="invoice.status === 'ISSUED'" class="reference">{{ paymentLabels[invoice.paymentStatus] }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <nav *ngIf="total > limit" class="pagination" aria-label="Paginación">
+        <button type="button" class="secondary-button" [disabled]="page === 1" (click)="goToPage(page - 1)">Anterior</button>
+        <span>Página {{ page }} de {{ totalPages }} · {{ total }} facturas</span>
+        <button type="button" class="secondary-button" [disabled]="page === totalPages" (click)="goToPage(page + 1)">Siguiente</button>
+      </nav>
+      <p *ngIf="invoices.length && total <= limit" class="list-count">{{ total }} facturas</p>
+    </ng-container>
+  </section>
+</section>

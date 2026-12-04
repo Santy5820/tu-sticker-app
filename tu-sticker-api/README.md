@@ -91,6 +91,7 @@ Las operaciones administrativas requieren un JWT válido y un rol autorizado. El
 | Gestión de clientes | `ADMIN`, `SALES` |
 | Crear, actualizar o desactivar productos | `ADMIN`, `DESIGNER`, `PRODUCTION` |
 | Consultar productos | Público |
+| Movimientos financieros | `ADMIN` |
 | Módulo demo | `ADMIN` |
 
 El registro público solo permite crear usuarios `CUSTOMER`; esto evita que cualquier persona se asigne privilegios administrativos.
@@ -326,6 +327,59 @@ Tipos disponibles:
 - `ADJUSTMENT`: establece `quantity` como el stock final.
 
 Cada movimiento guarda producto, tipo, cantidad, stock anterior, stock nuevo, motivo, referencia opcional, usuario y fecha. El stock aún no se descuenta al agregar productos al carrito; esa reserva o salida se implementará al crear pedidos.
+
+### Finanzas — `/api/v1/finance`
+
+El módulo se divide en facturas (`/invoices`) y movimientos de caja (`/movements`).
+
+#### Facturas — `/api/v1/finance/invoices`
+
+Documentos **internos** de venta para organizar el negocio. No son facturas electrónicas DIAN ni manejan IVA. Montos enteros en COP.
+
+- Ciclo de vida: `DRAFT` → `ISSUED` → (`VOIDED`). El consecutivo `DV-000001` se asigna al emitir, dentro de una transacción, por lo que no quedan huecos.
+- Al emitir se congelan los datos del cliente (`customerSnapshot`) y se calcula `dueDate` con `paymentTermDays` (0 = contado, valor por defecto; se puede definir por cliente en `billing.paymentTermDays`).
+- Cuando un pedido pasa a `CONFIRMED` se crea automáticamente su borrador. Mientras nadie lo edite, se resincroniza con el pedido; si el pedido se cancela, el borrador se anula. Un pedido solo puede tener una factura activa.
+- Una factura emitida no se edita; se anula con motivo (si no tiene pagos aplicados). Cada operación queda en `financial_audit_log`.
+
+| Método | Endpoint | Roles | Descripción |
+| --- | --- | --- | --- |
+| `GET` | `/` | ADMIN, SALES | Lista paginada. Filtros: `status`, `paymentStatus`, `customerId`, `orderId`, `from`, `to`, `search`, `overdue`, `page`, `limit`. |
+| `POST` | `/` | ADMIN, SALES | Crea un borrador manual (`customerId`, `lines`, `notes`, `paymentTermDays`). |
+| `POST` | `/from-order/:orderId` | ADMIN, SALES | Devuelve la factura activa del pedido o crea su borrador. |
+| `GET` | `/:id` | ADMIN, SALES | Consulta una factura (incluye `balance` e `isOverdue` calculados). |
+| `PATCH` | `/:id` | ADMIN, SALES | Edita un borrador. |
+| `POST` | `/:id/issue` | ADMIN | Emite el borrador. |
+| `POST` | `/:id/void` | ADMIN | Anula con `reason`. |
+
+#### Movimientos — `/api/v1/finance/movements`
+
+Todos los endpoints de movimientos requieren un JWT válido con rol `ADMIN`. Los montos se registran como enteros en pesos colombianos (COP). Cada movimiento conserva el usuario que lo creó y el último que lo actualizó.
+
+| Método | Endpoint | Descripción | Éxito |
+| --- | --- | --- | --- |
+| `POST` | `/` | Registra un ingreso o egreso. | `201` |
+| `GET` | `/` | Lista movimientos, incluidos los anulados. | `200` |
+| `GET` | `/:id` | Consulta un movimiento por ObjectId. | `200` |
+| `PATCH` | `/:id` | Actualiza parcialmente un movimiento activo. | `200` |
+| `DELETE` | `/:id` | Anula el movimiento y conserva su historial. | `204` |
+
+La lista admite filtros opcionales `type` (`INCOME` o `EXPENSE`), `status` (`ACTIVE` o `VOIDED`), `category`, `from` y `to` (fechas ISO 8601). Las fechas de inicio y fin son inclusivas. Los movimientos anulados no se pueden editar ni anular otra vez; los campos de auditoría los asigna la API y no son modificables desde el cuerpo de la solicitud.
+
+Cuerpo para registrar un ingreso:
+
+```json
+{
+  "type": "INCOME",
+  "amount": 125000,
+  "transactionDate": "2026-10-14T15:30:00.000Z",
+  "category": "ventas",
+  "description": "Venta de stickers",
+  "paymentMethod": "transferencia",
+  "paymentReference": "TRX-0001"
+}
+```
+
+`paymentMethod` y `paymentReference` son opcionales. Este módulo conserva los datos operativos para habilitar reportes en el futuro; no calcula todavía balances ni agregados financieros.
 
 ### Carrito — `/api/v1/cart`
 

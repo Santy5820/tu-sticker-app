@@ -18,6 +18,13 @@ export const getDb = (): Db => {
     return db;
 };
 
+export const getClient = (): MongoClient => {
+    if (!client) {
+        throw new Error("La base de datos no ha sido inicializada");
+    }
+    return client;
+};
+
 export const closeDB = async (): Promise<void> => {
     if (client) {
         await client.close();
